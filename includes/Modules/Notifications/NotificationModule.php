@@ -90,9 +90,10 @@ class NotificationModule {
      * @param string $recipient_name
      * @param string $subject
      * @param string $html_body
+     * @param array $attachments
      * @return bool
      */
-    public static function send( string $key, string $entity_type, int $entity_id, string $recipient_email, string $recipient_name, string $subject, string $html_body ): bool {
+    public static function send( string $key, string $entity_type, int $entity_id, string $recipient_email, string $recipient_name, string $subject, string $html_body, array $attachments = [] ): bool {
         global $wpdb;
 
         if ( ! is_email( $recipient_email ) ) {
@@ -115,7 +116,7 @@ class NotificationModule {
             $headers[] = sprintf( 'From: %s <%s>', $from_name, $from_email );
         }
 
-        $sent = wp_mail( $recipient_email, $subject, $html_body, $headers );
+        $sent = wp_mail( $recipient_email, $subject, $html_body, $headers, $attachments );
 
         // Log notification to database.
         $wpdb->insert(
@@ -305,8 +306,9 @@ class NotificationModule {
      *
      * @param object|array $reg
      * @param object|array $camp
+     * @param string $pdf_path Optional path to generated PDF
      */
-    public static function send_camp_confirmation( $reg, $camp ): void {
+    public static function send_camp_confirmation( $reg, $camp, string $pdf_path = '' ): void {
         $r = (object) $reg;
         $c = (object) $camp;
 
@@ -316,8 +318,20 @@ class NotificationModule {
             $r->registration_ref
         );
 
+        $resolved_pdf = $pdf_path ?: ( ! empty( $r->pdf_path ) ? $r->pdf_path : '' );
+        $attachments  = [];
+        if ( ! empty( $resolved_pdf ) && file_exists( $resolved_pdf ) ) {
+            $attachments[] = $resolved_pdf;
+        }
+
         $content = '<p>' . sprintf( __( 'Hello <strong>%s</strong>,', 'squash-club-booking' ), esc_html( $r->parent_name ) ) . '</p>';
         $content .= '<p>' . sprintf( __( 'Thank you for registering <strong>%1$s</strong> for <strong>%2$s</strong>!', 'squash-club-booking' ), esc_html( $r->student_name ), esc_html( $c->title ) ) . '</p>';
+
+        if ( ! empty( $attachments ) ) {
+            $content .= '<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:14px; margin:16px 0; color:#166534; font-size:14px;">';
+            $content .= '📄 <strong>Your completed and signed Registration Form (PDF) is attached to this email.</strong> Please keep it for your records.';
+            $content .= '</div>';
+        }
 
         $content .= '<div class="info-card">';
         $content .= '<div class="info-row"><span class="info-label">' . __( 'Registration Ref', 'squash-club-booking' ) . '</span><span class="info-val"><strong>' . esc_html( $r->registration_ref ) . '</strong></span></div>';
@@ -330,13 +344,16 @@ class NotificationModule {
 
         $html = self::get_html_template( __( 'Camp Registration Confirmed', 'squash-club-booking' ), $content );
 
-        self::send( 'camp_registered', 'camp_registration', (int) $r->id, $r->parent_email, $r->parent_name, $subject, $html );
+        self::send( 'camp_registered', 'camp_registration', (int) $r->id, $r->parent_email, $r->parent_name, $subject, $html, $attachments );
 
         // Also notify admin.
         $admin_email = Settings::get( 'admin_notification_email', get_option( 'admin_email' ) );
         if ( is_email( $admin_email ) ) {
             $admin_subject = sprintf( __( '[Admin Alert] New Camp Registration: %1$s (%2$s)', 'squash-club-booking' ), $c->title, $r->student_name );
             $admin_content = '<p>' . sprintf( __( 'A new registration has been received for camp <strong>%1$s</strong>.', 'squash-club-booking' ), esc_html( $c->title ) ) . '</p>';
+            if ( ! empty( $attachments ) ) {
+                $admin_content .= '<p style="color:#166534; font-weight:600;">📎 Signed Registration PDF is attached to this notification.</p>';
+            }
             $admin_content .= '<div class="info-card">';
             $admin_content .= '<div class="info-row"><span class="info-label">' . __( 'Ref', 'squash-club-booking' ) . '</span><span class="info-val">' . esc_html( $r->registration_ref ) . '</span></div>';
             $admin_content .= '<div class="info-row"><span class="info-label">' . __( 'Student', 'squash-club-booking' ) . '</span><span class="info-val">' . esc_html( $r->student_name ) . '</span></div>';
@@ -344,7 +361,7 @@ class NotificationModule {
             $admin_content .= '<div class="info-row"><span class="info-label">' . __( 'Emergency Contact', 'squash-club-booking' ) . '</span><span class="info-val">' . esc_html( $r->emergency_contact ?: '—' ) . '</span></div>';
             $admin_content .= '</div>';
             $admin_html = self::get_html_template( __( 'New Camp Registration', 'squash-club-booking' ), $admin_content );
-            self::send( 'admin_camp_registration', 'camp_registration', (int) $r->id, $admin_email, 'Admin', $admin_subject, $admin_html );
+            self::send( 'admin_camp_registration', 'camp_registration', (int) $r->id, $admin_email, 'Admin', $admin_subject, $admin_html, $attachments );
         }
     }
 }

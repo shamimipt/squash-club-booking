@@ -40,6 +40,27 @@ class Schema {
             $wpdb->query( "ALTER TABLE {$wpdb->prefix}scb_coaches ADD COLUMN semi_private_rate DECIMAL(10,2) DEFAULT NULL AFTER hourly_rate" );
         }
 
+        // Add camp registration extended columns if missing
+        $camp_reg_cols = [
+            'student_gender'          => 'VARCHAR(20) DEFAULT NULL AFTER student_dob',
+            'address'                 => 'VARCHAR(300) DEFAULT NULL AFTER student_age',
+            'city'                    => 'VARCHAR(100) DEFAULT NULL AFTER address',
+            'state'                   => 'VARCHAR(50) DEFAULT NULL AFTER city',
+            'zip'                     => 'VARCHAR(20) DEFAULT NULL AFTER state',
+            'squash_experience'       => 'TEXT DEFAULT NULL AFTER skill_level',
+            'insurance_carrier'       => 'VARCHAR(200) DEFAULT NULL AFTER emergency_contact',
+            'insurance_policy_number' => 'VARCHAR(100) DEFAULT NULL AFTER insurance_carrier',
+            'selected_clinics'        => 'TEXT DEFAULT NULL AFTER camp_id',
+            'signature_data'          => 'LONGTEXT DEFAULT NULL AFTER custom_field_data',
+            'signature_date'          => 'DATE DEFAULT NULL AFTER signature_data',
+            'pdf_path'                => 'VARCHAR(500) DEFAULT NULL AFTER amount',
+        ];
+        foreach ( $camp_reg_cols as $col_name => $col_def ) {
+            if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->prefix}scb_camp_registrations LIKE '{$col_name}'" ) ) {
+                $wpdb->query( "ALTER TABLE {$wpdb->prefix}scb_camp_registrations ADD COLUMN {$col_name} {$col_def}" );
+            }
+        }
+
         update_option( 'scb_db_version', SCB_DB_VERSION );
     }
 
@@ -248,22 +269,34 @@ class Schema {
                 id                  BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
                 registration_ref    VARCHAR(30)         NOT NULL,
                 camp_id             BIGINT(20) UNSIGNED NOT NULL,
+                selected_clinics    TEXT                         DEFAULT NULL COMMENT 'JSON array of clinic IDs',
                 customer_user_id    BIGINT(20) UNSIGNED          DEFAULT NULL,
                 student_name        VARCHAR(200)        NOT NULL,
+                student_gender      VARCHAR(20)                  DEFAULT NULL,
                 student_dob         DATE                         DEFAULT NULL,
                 student_age         TINYINT                      DEFAULT NULL,
+                address             VARCHAR(300)                 DEFAULT NULL,
+                city                VARCHAR(100)                 DEFAULT NULL,
+                state               VARCHAR(50)                  DEFAULT NULL,
+                zip                 VARCHAR(20)                  DEFAULT NULL,
                 skill_level         VARCHAR(100)                 DEFAULT NULL,
+                squash_experience   TEXT                         DEFAULT NULL,
                 parent_name         VARCHAR(200)        NOT NULL,
                 parent_email        VARCHAR(191)        NOT NULL,
                 parent_phone        VARCHAR(50)                  DEFAULT NULL,
                 emergency_contact   TEXT                         DEFAULT NULL,
+                insurance_carrier   VARCHAR(200)                 DEFAULT NULL,
+                insurance_policy_number VARCHAR(100)             DEFAULT NULL,
                 additional_notes    TEXT                         DEFAULT NULL,
                 consents            TEXT                         DEFAULT NULL COMMENT 'JSON: acknowledged consent keys',
                 custom_field_data   TEXT                         DEFAULT NULL COMMENT 'JSON: custom field values',
+                signature_data      LONGTEXT                     DEFAULT NULL COMMENT 'Base64 PNG signature',
+                signature_date      DATE                         DEFAULT NULL,
                 registration_status ENUM('pending','confirmed','cancelled','waitlisted') NOT NULL DEFAULT 'pending',
                 payment_status      ENUM('unpaid','pending','paid','failed','refunded') NOT NULL DEFAULT 'unpaid',
                 wc_order_id         BIGINT(20) UNSIGNED          DEFAULT NULL,
                 amount              DECIMAL(10,2)       NOT NULL DEFAULT 0.00,
+                pdf_path            VARCHAR(500)                 DEFAULT NULL,
                 ip_address          VARCHAR(45)                  DEFAULT NULL,
                 created_at          DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at          DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

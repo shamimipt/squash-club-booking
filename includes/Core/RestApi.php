@@ -238,6 +238,12 @@ class RestApi {
             'permission_callback' => [ $this, 'require_manage_camps' ],
         ] );
 
+        register_rest_route( self::NAMESPACE, '/camp-registrations/(?P<id>\d+)/pdf', [
+            'methods'             => \WP_REST_Server::READABLE,
+            'callback'            => [ '\SquashClubBooking\Admin\Controllers\CampController', 'download_pdf' ],
+            'permission_callback' => '__return_true',
+        ] );
+
         // Waitlist.
         register_rest_route( self::NAMESPACE, '/waitlist', [
             'methods'             => \WP_REST_Server::READABLE,

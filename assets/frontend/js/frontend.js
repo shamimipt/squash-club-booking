@@ -117,6 +117,11 @@
         safeUrl(url) {
             if (!url) return '';
             let str = String(url).trim();
+            if (str.startsWith('://')) {
+                str = (window.location.protocol || 'http:') + str;
+            } else if (str.startsWith('//')) {
+                str = (window.location.protocol || 'http:') + str;
+            }
             if (window.location.protocol === 'https:' && str.startsWith('http://')) {
                 str = 'https://' + str.slice(7);
             }
@@ -378,8 +383,8 @@
                     document.getElementById('scb-form-join-waitlist').value = isFull ? '1' : '0';
                     document.getElementById('scb-clinic-modal-title').textContent = isFull ? 'Join Waitlist — ' + title : 'Book Spot — ' + title;
                     document.getElementById('scb-clinic-modal-fee').textContent = Utils.formatCurrency(price);
-                    document.getElementById('scb-clinic-submit-btn').textContent = parseFloat(price) > 0 
-                        ? (isFull ? 'Pay & Join Waitlist' : 'Proceed to Payment') 
+                    document.getElementById('scb-clinic-submit-btn').textContent = parseFloat(price) > 0
+                        ? (isFull ? 'Pay & Join Waitlist' : 'Proceed to Payment')
                         : (isFull ? 'Join Waitlist' : 'Proceed to Confirmation');
 
                     if (CONFIG.currentUser) {
@@ -512,10 +517,10 @@
                     <div class="scb-coaches-grid" id="scb-coaches-list">
                         ${this.coaches.map(c => `
                             <div class="scb-coach-card ${c.id === this.selectedCoachId ? 'is-selected' : ''}" data-id="${c.id}">
-                                ${c.photo_url 
-                                    ? `<img src="${Utils.safeUrl(c.photo_url)}" alt="${Utils.escHtml(c.first_name)}" class="scb-coach-card__avatar">`
-                                    : `<div class="scb-coach-card__avatar-placeholder">${Utils.escHtml((c.first_name?.[0] || 'C') + (c.last_name?.[0] || ''))}</div>`
-                                }
+                                ${c.photo_url
+                    ? `<img src="${Utils.safeUrl(c.photo_url)}" alt="${Utils.escHtml(c.first_name)}" class="scb-coach-card__avatar">`
+                    : `<div class="scb-coach-card__avatar-placeholder">${Utils.escHtml((c.first_name?.[0] || 'C') + (c.last_name?.[0] || ''))}</div>`
+                }
                                 <div class="scb-coach-card__content">
                                     <span class="scb-coach-card__badge">Coach</span>
                                     <div class="scb-coach-card__name">${Utils.escHtml(c.first_name)} ${Utils.escHtml(c.last_name)}</div>
@@ -780,12 +785,13 @@
     // ── 3. Summer Camp Registration Widget ───────────────────────────────────
     const CampRegistration = {
         camps: [],
+        hasDrawn: false,
 
         async init() {
             const el = document.getElementById('scb-summer-camp') || document.getElementById('scb-camp-registration');
             if (!el) return;
 
-            el.innerHTML = '<div style="text-align:center;padding:40px;color:#64748b;">Loading summer camp programs…</div>';
+            el.innerHTML = '<div style="text-align:center;padding:40px;color:#64748b;">Loading summer clinic programs…</div>';
 
             try {
                 const res = await fetch(CONFIG.restUrl + 'camps');
@@ -793,14 +799,14 @@
                 this.camps = (data?.data?.items || []).filter(c => c.publication_status === 'published');
 
                 if (!this.camps.length) {
-                    el.innerHTML = '<div class="scb-status-card"><p>No summer camps are currently open for public registration.</p></div>';
+                    el.innerHTML = '<div class="scb-status-card"><p>No summer clinics are currently open for public registration.</p></div>';
                     return;
                 }
 
                 this.render(el);
 
             } catch (err) {
-                el.innerHTML = '<div class="scb-status-card"><p style="color:#ef4444;">Failed to load summer camps.</p></div>';
+                el.innerHTML = '<div class="scb-status-card"><p style="color:#ef4444;">Failed to load summer clinics.</p></div>';
             }
         },
 
@@ -809,29 +815,29 @@
                 <div class="scb-grid-cards">
                     ${this.camps.map(c => `
                         <div class="scb-fe-card" style="padding:0;overflow:hidden;">
-                            ${c.image_url ? `<img src="${Utils.safeUrl(c.image_url)}" alt="${Utils.escHtml(c.title)}" style="width:100%;height:180px;object-fit:cover;" onerror="this.onerror=null; this.src='${Utils.safeUrl(CONFIG.pluginUrl)}assets/frontend/images/camps/camp-1.jpg';">` : ''}
+                            ${c.image_url ? `<img src="${Utils.safeUrl(c.image_url)}" alt="${Utils.escHtml(c.title)}" style="width:100%;height:180px;object-fit:cover;" onerror="this.onerror=null; this.src='${Utils.safeUrl(CONFIG.pluginUrl)}assets/frontend/images/camps/camp-1.jpg';">` : `<img src="${Utils.safeUrl(CONFIG.pluginUrl)}assets/frontend/images/camps/camp-1.jpg" alt="${Utils.escHtml(c.title)}" style="width:100%;height:180px;object-fit:cover;">`}
                             <div style="padding:22px;display:flex;flex-direction:column;flex:1;justify-content:space-between;">
                                 <div>
                                     <div class="scb-fe-card__badge-bar">
                                         <span class="scb-fe-badge scb-fe-badge--junior">Ages ${c.min_age || 6}-${c.max_age || 18}</span>
-                                        <span class="scb-fe-badge scb-fe-badge--open">${c.registered_count || 0} / ${c.capacity || 20} Registered</span>
+                                        <span class="scb-fe-badge scb-fe-badge--open">${c.registered_count || 0} / ${c.capacity || 20} Spots Filled</span>
                                     </div>
                                     <h3 style="margin:0 0 8px 0;font-size:18px;font-weight:700;">${Utils.escHtml(c.title)}</h3>
-                                    <p style="font-size:16px;color:var(--scb-fe-text-muted);line-height:1.6;margin-bottom:14px;">${Utils.escHtml(c.description || '')}</p>
+                                    <p style="font-size:14px;color:var(--scb-fe-text-muted);line-height:1.6;margin-bottom:14px;">${Utils.escHtml(c.description || '')}</p>
                                     <div style="font-size:13px;color:#475569;margin-bottom:6px;">
                                         <strong>Dates:</strong> ${Utils.formatDate(c.start_date)} – ${Utils.formatDate(c.end_date)}
                                     </div>
                                     <div style="font-size:13px;color:#475569;margin-bottom:14px;">
-                                        <strong>Location:</strong> ${Utils.escHtml(c.location || 'Squash Club Arena')}
+                                        <strong>Location:</strong> ${Utils.escHtml(c.location || 'The Winsor School Squash Center')}
                                     </div>
                                 </div>
                                 <div>
                                     <div class="scb-fe-card__price-row" style="margin-bottom:12px;">
-                                        <span style="font-size:13px;color:#64748b;">Camp Fee</span>
+                                        <span style="font-size:13px;color:#64748b;">Session Cost</span>
                                         <span class="scb-fe-card__price">${Utils.formatCurrency(c.price)}</span>
                                     </div>
                                     <button class="scb-fe-btn scb-fe-btn--primary scb-fe-btn--full scb-register-camp-btn" data-id="${c.id}" data-title="${Utils.escHtml(c.title)}" data-price="${c.price}">
-                                        Register Student
+                                        Register for this Clinic
                                     </button>
                                 </div>
                             </div>
@@ -839,69 +845,182 @@
                     `).join('')}
                 </div>
 
+                <!-- Registration Modal -->
                 <div class="scb-fe-modal-overlay" id="scb-camp-modal-overlay">
-                    <div class="scb-fe-modal">
+                    <div class="scb-fe-modal" style="max-width:760px;">
                         <div class="scb-fe-modal__header">
-                            <h3 class="scb-fe-modal__title" id="scb-camp-modal-title">Summer Camp Registration</h3>
+                            <div>
+                                <h3 class="scb-fe-modal__title" style="font-size:20px;">2027 LearnSquash Junior Summer Clinic Series</h3>
+                                <div style="font-size:13px;color:#64748b;margin-top:2px;">The Winsor School Squash Center (102 Pilgrim Rd., Boston MA)</div>
+                            </div>
                             <button class="scb-fe-modal__close" id="scb-camp-modal-close">&times;</button>
                         </div>
-                        <form id="scb-camp-form">
-                            <input type="hidden" id="scb-form-camp-id">
 
-                            <h4 style="font-size:14px;font-weight:700;margin-top:0;margin-bottom:10px;color:var(--scb-fe-primary);">Student Information</h4>
-                            <div class="scb-fe-form-group">
-                                <label class="scb-fe-label">Student Full Name *</label>
-                                <input type="text" class="scb-fe-input" id="scb-st-name" required placeholder="Student Name">
+                        <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:8px; padding:10px 14px; font-size:12px; color:#92400e; margin-bottom:18px;">
+                            <strong>Notice:</strong> Please make sure to fill out everything and sign at the end. Your completed form will be automatically generated as a PDF and emailed to you upon completion. Note that there are <strong>no refunds 7 days prior</strong> to clinic start.
+                        </div>
+
+                        <form id="scb-camp-form">
+                            <input type="hidden" id="scb-selected-camp-id">
+
+                            <!-- Selected Clinic Banner -->
+                            <div style="background:#f0f9ff; border:1.5px solid #0284c7; border-radius:10px; padding:16px 20px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                                <div>
+                                    <span style="display:inline-block; background:#0284c7; color:#fff; font-size:11px; font-weight:700; text-transform:uppercase; padding:2px 8px; border-radius:4px; margin-bottom:6px;">Selected Clinic</span>
+                                    <h4 style="margin:0; font-size:17px; font-weight:700; color:#0f172a;" id="scb-camp-modal-selected-title">Clinic</h4>
+                                    <div style="font-size:13px; color:#64748b; margin-top:4px;" id="scb-camp-modal-selected-details">
+                                        Dates &bull; 10:00 AM – 3:00 PM
+                                    </div>
+                                </div>
+                                <div style="text-align:right;">
+                                    <span style="font-size:12px; color:#64748b; font-weight:600; display:block;">Clinic Fee</span>
+                                    <span style="font-size:24px; font-weight:800; color:#0284c7;" id="scb-camp-modal-fee">$499.00</span>
+                                </div>
                             </div>
+
+                            <!-- 1. Player Information -->
+                            <h4 style="font-size:14px;font-weight:700;margin-top:10px;margin-bottom:10px;color:var(--scb-fe-primary);">1. Player Information</h4>
+                            <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;">
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">Player's Full Name *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-st-name" required placeholder="Student First & Last Name">
+                                </div>
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">Gender *</label>
+                                    <select class="scb-fe-select" id="scb-st-gender" required>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                    </select>
+                                </div>
+                            </div>
+
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                                 <div class="scb-fe-form-group">
-                                    <label class="scb-fe-label">Date of Birth</label>
-                                    <input type="date" class="scb-fe-input" id="scb-st-dob">
+                                    <label class="scb-fe-label">Player's DOB (mm/dd/yy) *</label>
+                                    <input type="date" class="scb-fe-input" id="scb-st-dob" required>
                                 </div>
                                 <div class="scb-fe-form-group">
                                     <label class="scb-fe-label">Age *</label>
-                                    <input type="number" class="scb-fe-input" id="scb-st-age" required min="4" max="20" value="10">
+                                    <input type="number" class="scb-fe-input" id="scb-st-age" required min="4" max="22" value="12">
                                 </div>
                             </div>
 
-                            <h4 style="font-size:14px;font-weight:700;margin-top:16px;margin-bottom:10px;color:var(--scb-fe-primary);">Parent / Guardian Information</h4>
                             <div class="scb-fe-form-group">
-                                <label class="scb-fe-label">Parent Name *</label>
-                                <input type="text" class="scb-fe-input" id="scb-pt-name" required>
+                                <label class="scb-fe-label">Home Address *</label>
+                                <input type="text" class="scb-fe-input" id="scb-st-address" required placeholder="Street Address">
                             </div>
+
+                            <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;">
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">City *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-st-city" required placeholder="e.g. Boston">
+                                </div>
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">State *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-st-state" required placeholder="e.g. MA" value="MA">
+                                </div>
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">Zip *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-st-zip" required placeholder="e.g. 02115">
+                                </div>
+                            </div>
+
+                            <div class="scb-fe-form-group">
+                                <label class="scb-fe-label">Squash Experience *</label>
+                                <input type="text" class="scb-fe-input" id="scb-st-experience" required placeholder="e.g. Beginner (1 year), Intermediate, Junior Ranked / Varsity">
+                            </div>
+
+                            <!-- 3. Parent / Guardian Contact Information -->
+                            <h4 style="font-size:14px;font-weight:700;margin-top:20px;margin-bottom:10px;color:var(--scb-fe-primary);">3. Parent / Guardian Contact Information</h4>
+                            <div class="scb-fe-form-group">
+                                <label class="scb-fe-label">Parent / Guardian Name *</label>
+                                <input type="text" class="scb-fe-input" id="scb-pt-name" required placeholder="Parent Full Name">
+                            </div>
+
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                                 <div class="scb-fe-form-group">
-                                    <label class="scb-fe-label">Parent Email *</label>
-                                    <input type="email" class="scb-fe-input" id="scb-pt-email" required>
+                                    <label class="scb-fe-label">Parent Email Address *</label>
+                                    <input type="email" class="scb-fe-input" id="scb-pt-email" required placeholder="parent@example.com">
                                 </div>
                                 <div class="scb-fe-form-group">
-                                    <label class="scb-fe-label">Parent Phone *</label>
-                                    <input type="tel" class="scb-fe-input" id="scb-pt-phone" required>
+                                    <label class="scb-fe-label">Contact Phone *</label>
+                                    <input type="tel" class="scb-fe-input" id="scb-pt-phone" required placeholder="(555) 000-0000">
                                 </div>
                             </div>
+
+                            <!-- 4. Medical Form -->
+                            <h4 style="font-size:14px;font-weight:700;margin-top:20px;margin-bottom:10px;color:var(--scb-fe-primary);">4. Medical Form & Insurance</h4>
                             <div class="scb-fe-form-group">
-                                <label class="scb-fe-label">Emergency Contact (Name & Phone) *</label>
-                                <input type="text" class="scb-fe-input" id="scb-pt-emerg" required placeholder="e.g. Grandma Mary - (555) 999-1234">
-                            </div>
-                            <div class="scb-fe-form-group">
-                                <label class="scb-fe-label">Medical, Allergy or Dietary Notes</label>
-                                <textarea class="scb-fe-textarea" id="scb-st-notes" rows="2" placeholder="List any medical conditions or dietary requirements"></textarea>
+                                <label class="scb-fe-label">Emergency Contact (Name & Best Contact Phone) *</label>
+                                <input type="text" class="scb-fe-input" id="scb-pt-emerg" required placeholder="e.g. Jane Doe - (555) 888-9999">
                             </div>
 
-                            <div style="margin:16px 0;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;color:#475569;">
-                                <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">
-                                    <input type="checkbox" required style="margin-top:3px;">
-                                    <span>I agree to the club rules, consent to medical treatment in an emergency, and acknowledge the squash program policies.</span>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">Insurance Carrier *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-pt-carrier" required placeholder="e.g. Blue Cross Blue Shield">
+                                </div>
+                                <div class="scb-fe-form-group">
+                                    <label class="scb-fe-label">Policy Number *</label>
+                                    <input type="text" class="scb-fe-input" id="scb-pt-policy" required placeholder="e.g. BCB-123456789">
+                                </div>
+                            </div>
+
+                            <div class="scb-fe-form-group">
+                                <label class="scb-fe-label">Medical, Allergy or Special Needs Notes</label>
+                                <textarea class="scb-fe-textarea" id="scb-st-notes" rows="2" placeholder="List any medical conditions, asthma, allergies, or dietary requirements"></textarea>
+                            </div>
+
+                            <!-- 5. Acknowledgement & Release Policies -->
+                            <h4 style="font-size:14px;font-weight:700;margin-top:20px;margin-bottom:10px;color:var(--scb-fe-primary);">5. Acknowledgements & Releases</h4>
+                            <div class="scb-legal-scroll">
+                                <p style="margin:0 0 8px 0;">
+                                    <strong>Parent’s / Guardian Acknowledgement:</strong> I verify that my child has been checked by a licensed physician prior to coming to the LearnSquash junior summer clinic and is physically able to participate fully. I understand the inherent risks involved and I do hereby assume all risks included in my son’s/daughter’s participation in such activities. I assume all risks resulting from the participation in the Winsor School and the squash clinic and will hold harmless the LearnSquash junior summer clinic and its employees of any and all liability, actions, cause of actions, claims and demands of every kind and nature whatsoever which may arise in connection with or resulting from participation in any of its activities.
+                                </p>
+                                <p style="margin:0 0 8px 0;">
+                                    <strong>Release of liability:</strong> I hereby release, relieve, and forever discharge and agree to indemnify and hold harmless the LearnSquash Junior Summer Clinic series at the Winsor School, their servants, agents, and employees from any claims and demands of any and every kind and character for injury to my person or damage to property as a result of my participation in the Squash Summer series held in the summer of 2027.
+                                </p>
+                                <p style="margin:0;">
+                                    <strong>Photo / Video Release:</strong> I hereby grant permission to LearnSquash to use photographs and/or video of my child taken during the LearnSquash summer clinics at the Winsor School and at LCC at SquashBusters in publications, news releases, online, and/or in other communications related to LearnSquash programs.
+                                </p>
+                            </div>
+
+                            <div style="margin:12px 0 16px 0;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-size:13px;color:#166534;">
+                                <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
+                                    <input type="checkbox" id="scb-camp-consent-chk" required style="width:18px;height:18px;accent-color:#166534;">
+                                    <span><strong>I have read and agree to the Parent Acknowledgement, Liability Release, and Photo Release.</strong></span>
                                 </label>
                             </div>
 
-                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-                                <span style="font-weight:600;">Camp Registration Fee:</span>
-                                <span style="font-size:20px;font-weight:800;color:var(--scb-fe-teal);" id="scb-camp-modal-fee">$0.00</span>
+                            <!-- 6. Digital Signature Canvas -->
+                            <div class="scb-signature-box">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <label class="scb-fe-label" style="margin:0;font-weight:700;">Digital Signature of Parent or Guardian *</label>
+                                    <button type="button" class="scb-btn scb-btn--secondary" id="scb-clear-signature-btn" style="padding:4px 10px;font-size:12px;">Clear Signature</button>
+                                </div>
+                                <div class="scb-signature-canvas-wrapper">
+                                    <canvas id="scb-signature-canvas" class="scb-signature-canvas" height="120"></canvas>
+                                    <div class="scb-signature-hint">✍️ Draw your signature here with finger or mouse</div>
+                                </div>
+                                <div style="font-size:11px;color:#64748b;margin-top:6px;">
+                                    This signature will be embedded into your official registration PDF document.
+                                </div>
                             </div>
 
-                            <button type="submit" class="scb-fe-btn scb-fe-btn--primary scb-fe-btn--full" id="scb-camp-submit-btn">
-                                Complete Registration
+                            <!-- Pricing Bar & Submit -->
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0;padding:16px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">
+                                <div>
+                                    <div style="font-size:12px;color:#64748b;text-transform:uppercase;font-weight:600;">Registration Summary</div>
+                                    <div style="font-size:14px;font-weight:700;color:#0f172a;" id="scb-clinic-summary-text">Selected Clinic Session</div>
+                                </div>
+                                <div style="text-align:right;">
+                                    <div style="font-size:12px;color:#64748b;text-transform:uppercase;font-weight:600;">Total Fee</div>
+                                    <div style="font-size:24px;font-weight:800;color:var(--scb-fe-teal);" id="scb-camp-modal-total-fee">$499.00</div>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="scb-fe-btn scb-fe-btn--primary scb-fe-btn--full" id="scb-camp-submit-btn" style="padding:15px;font-size:16px;font-weight:700;">
+                                Submit Registration &amp; Download PDF
                             </button>
                         </form>
                     </div>
@@ -909,65 +1028,222 @@
             `;
 
             const overlay = document.getElementById('scb-camp-modal-overlay');
-            document.getElementById('scb-camp-modal-close').addEventListener('click', () => overlay.classList.remove('is-active'));
+            const closeBtn = document.getElementById('scb-camp-modal-close');
+            closeBtn.addEventListener('click', () => overlay.classList.remove('is-active'));
             overlay.addEventListener('click', (e) => {
                 if (e.target === overlay) overlay.classList.remove('is-active');
             });
 
+            // Initialize Signature Pad Canvas
+            this.initSignaturePad();
+
+            // Open from individual clinic cards
             container.querySelectorAll('.scb-register-camp-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    if (!requireAuth('register for summer camp')) {
-                        return;
-                    }
-
-                    document.getElementById('scb-form-camp-id').value = btn.dataset.id;
-                    document.getElementById('scb-camp-modal-title').textContent = btn.dataset.title;
-                    document.getElementById('scb-camp-modal-fee').textContent = Utils.formatCurrency(btn.dataset.price);
-
-                    if (CONFIG.currentUser) {
-                        if (document.getElementById('scb-pt-name')) document.getElementById('scb-pt-name').value = CONFIG.currentUser.name || '';
-                        if (document.getElementById('scb-pt-email')) {
-                            document.getElementById('scb-pt-email').value = CONFIG.currentUser.email || '';
-                            document.getElementById('scb-pt-email').readOnly = true;
-                        }
-                        if (document.getElementById('scb-pt-phone')) document.getElementById('scb-pt-phone').value = CONFIG.currentUser.phone || '';
-                    }
-
-                    overlay.classList.add('is-active');
+                    if (!requireAuth('register for summer clinic')) return;
+                    this.openRegistrationModal(parseInt(btn.dataset.id, 10));
                 });
             });
 
+            // Form submit
             document.getElementById('scb-camp-form').addEventListener('submit', (e) => this.submitRegistration(e));
+        },
+
+        initSignaturePad() {
+            const canvas = document.getElementById('scb-signature-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            this.hasDrawn = false;
+            let isDrawing = false;
+
+            const resize = () => {
+                const rect = canvas.getBoundingClientRect();
+                if (rect.width > 0 && canvas.width !== rect.width) {
+                    canvas.width = rect.width;
+                    canvas.height = 120;
+                    ctx.lineWidth = 2.5;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#0f172a';
+                }
+            };
+
+            setTimeout(resize, 100);
+            window.addEventListener('resize', resize);
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const start = (e) => {
+                isDrawing = true;
+                this.hasDrawn = true;
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                if (e.type === 'touchstart') e.preventDefault();
+            };
+
+            const draw = (e) => {
+                if (!isDrawing) return;
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+                if (e.type === 'touchmove') e.preventDefault();
+            };
+
+            const end = () => {
+                isDrawing = false;
+            };
+
+            canvas.addEventListener('mousedown', start);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', end);
+
+            canvas.addEventListener('touchstart', start, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', end);
+
+            document.getElementById('scb-clear-signature-btn')?.addEventListener('click', () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                this.hasDrawn = false;
+            });
+        },
+
+        openRegistrationModal(preselectedCampId = null) {
+            const overlay = document.getElementById('scb-camp-modal-overlay');
+            if (!overlay) return;
+
+            const camp = this.camps.find(c => c.id === preselectedCampId) || this.camps[0];
+            if (!camp) return;
+
+            // Set hidden camp id
+            const campIdInput = document.getElementById('scb-selected-camp-id');
+            if (campIdInput) campIdInput.value = camp.id;
+
+            // Set clinic banner details
+            const titleEl = document.getElementById('scb-camp-modal-selected-title');
+            if (titleEl) titleEl.textContent = camp.title;
+
+            const detailsEl = document.getElementById('scb-camp-modal-selected-details');
+            if (detailsEl) {
+                const datesStr = `${Utils.formatDate(camp.start_date)} – ${Utils.formatDate(camp.end_date)}`;
+                const schedStr = camp.schedule_details || '10:00 AM – 3:00 PM';
+                const locStr = camp.location ? ` &bull; ${Utils.escHtml(camp.location)}` : '';
+                detailsEl.innerHTML = `${datesStr} &bull; ${Utils.escHtml(schedStr)}${locStr}`;
+            }
+
+            const feeEl = document.getElementById('scb-camp-modal-fee');
+            if (feeEl) feeEl.textContent = Utils.formatCurrency(camp.price);
+
+            const summaryEl = document.getElementById('scb-clinic-summary-text');
+            if (summaryEl) summaryEl.textContent = camp.title;
+
+            const totalFeeEl = document.getElementById('scb-camp-modal-total-fee');
+            if (totalFeeEl) totalFeeEl.textContent = Utils.formatCurrency(camp.price);
+
+            const submitBtn = document.getElementById('scb-camp-submit-btn');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp.price)})`;
+            }
+
+            // Fill parent information from account if available
+            if (CONFIG.currentUser) {
+                const ptName = document.getElementById('scb-pt-name');
+                const ptEmail = document.getElementById('scb-pt-email');
+                const ptPhone = document.getElementById('scb-pt-phone');
+                if (ptName && !ptName.value) ptName.value = CONFIG.currentUser.name || '';
+                if (ptEmail) {
+                    ptEmail.value = CONFIG.currentUser.email || '';
+                    ptEmail.readOnly = true;
+                }
+                if (ptPhone && !ptPhone.value) ptPhone.value = CONFIG.currentUser.phone || '';
+            }
+
+            overlay.classList.add('is-active');
+
+            // Resize canvas once modal becomes visible
+            setTimeout(() => {
+                const canvas = document.getElementById('scb-signature-canvas');
+                if (canvas) {
+                    const rect = canvas.getBoundingClientRect();
+                    canvas.width = rect.width;
+                    canvas.height = 120;
+                    const ctx = canvas.getContext('2d');
+                    ctx.lineWidth = 2.5;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.strokeStyle = '#0f172a';
+                }
+            }, 120);
         },
 
         async submitRegistration(e) {
             e.preventDefault();
             const btn = document.getElementById('scb-camp-submit-btn');
-            btn.disabled = true;
-            btn.textContent = 'Registering…';
 
-            const campId = document.getElementById('scb-form-camp-id').value;
+            const campId = parseInt(document.getElementById('scb-selected-camp-id')?.value, 10);
+            if (!campId) {
+                Toast.error('Selection Required', 'Please select a summer clinic session to register.');
+                return;
+            }
+            const selectedIds = [campId];
+            const camp = this.camps.find(c => c.id === campId);
+
+            // Verify signature
+            const canvas = document.getElementById('scb-signature-canvas');
+            let signatureData = null;
+            if (this.hasDrawn && canvas) {
+                signatureData = canvas.toDataURL('image/png');
+            } else {
+                Toast.error('Signature Required', 'Please provide parent/guardian signature in the signature box before submitting.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Generating Form & Submitting…';
 
             try {
                 const headers = { 'Content-Type': 'application/json' };
                 if (CONFIG.restNonce) {
                     headers['X-WP-Nonce'] = CONFIG.restNonce;
                 }
+
+                const payload = {
+                    selected_clinic_ids: selectedIds,
+                    camp_id: campId,
+                    student_name: document.getElementById('scb-st-name').value.trim(),
+                    student_gender: document.getElementById('scb-st-gender').value,
+                    student_dob: document.getElementById('scb-st-dob').value,
+                    student_age: parseInt(document.getElementById('scb-st-age').value, 10) || 12,
+                    address: document.getElementById('scb-st-address').value.trim(),
+                    city: document.getElementById('scb-st-city').value.trim(),
+                    state: document.getElementById('scb-st-state').value.trim(),
+                    zip: document.getElementById('scb-st-zip').value.trim(),
+                    squash_experience: document.getElementById('scb-st-experience').value.trim(),
+                    parent_name: document.getElementById('scb-pt-name').value.trim(),
+                    parent_email: document.getElementById('scb-pt-email').value.trim(),
+                    parent_phone: document.getElementById('scb-pt-phone').value.trim(),
+                    emergency_contact: document.getElementById('scb-pt-emerg').value.trim(),
+                    insurance_carrier: document.getElementById('scb-pt-carrier').value.trim(),
+                    insurance_policy_number: document.getElementById('scb-pt-policy').value.trim(),
+                    additional_notes: document.getElementById('scb-st-notes').value.trim(),
+                    signature_data: signatureData,
+                    signature_date: new Date().toISOString().split('T')[0],
+                    consents: ['rules_accepted', 'medical_consent', 'liability_release', 'photo_release']
+                };
+
                 const res = await fetch(CONFIG.restUrl + 'register/camp', {
                     method: 'POST',
                     headers: headers,
-                    body: JSON.stringify({
-                        camp_id: campId,
-                        student_name: document.getElementById('scb-st-name').value,
-                        student_dob: document.getElementById('scb-st-dob').value,
-                        student_age: document.getElementById('scb-st-age').value,
-                        parent_name: document.getElementById('scb-pt-name').value,
-                        parent_email: document.getElementById('scb-pt-email').value,
-                        parent_phone: document.getElementById('scb-pt-phone').value,
-                        emergency_contact: document.getElementById('scb-pt-emerg').value,
-                        additional_notes: document.getElementById('scb-st-notes').value,
-                        consents: ['rules_accepted', 'medical_consent'],
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 let data = null;
@@ -981,38 +1257,67 @@
                     const errorMsg = data?.message || data?.data?.message || 'Registration failed. Please try again.';
                     Toast.error('Registration Error', errorMsg);
                     btn.disabled = false;
-                    btn.textContent = 'Complete Registration';
+                    btn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp?.price || 499)})`;
                     return;
                 }
 
                 document.getElementById('scb-camp-modal-overlay').classList.remove('is-active');
-                Toast.success('Registration Submitted!', data.message || 'Camp registration received.');
-
-                if (data.checkout_url) {
-                    window.location.href = data.checkout_url;
-                    return;
-                }
+                Toast.success('Registration Completed!', data.message || 'Summer clinic registration submitted.');
 
                 const el = document.getElementById('scb-summer-camp') || document.getElementById('scb-camp-registration');
                 el.innerHTML = `
-                    <div class="scb-status-card">
+                    <div class="scb-status-card" style="max-width:680px; margin:30px auto; text-align:center;">
                         <div class="scb-status-card__icon scb-status-card__icon--success">
-                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                         </div>
-                        <h2 style="font-size:24px;margin-bottom:8px;">Registration Submitted!</h2>
-                        <p style="color:var(--scb-fe-text-muted);font-size:16px;line-height:1.6;margin-bottom:20px;">${Utils.escHtml(data.message)}</p>
-                        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;max-width:360px;margin:0 auto 24px;">
-                            <div style="font-size:12px;color:#64748b;">Registration Reference</div>
-                            <div style="font-size:20px;font-weight:800;color:var(--scb-fe-navy);">${Utils.escHtml(data.registration_ref)}</div>
+                        <h2 style="font-size:26px; font-weight:800; margin:12px 0 6px 0; color:#0f172a;">Registration &amp; PDF Generated!</h2>
+                        <p style="color:#64748b; font-size:15px; line-height:1.6; margin-bottom:20px;">
+                            ${Utils.escHtml(data.message)}
+                        </p>
+
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px; text-align:left; margin-bottom:24px;">
+                            <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #e2e8f0;">
+                                <span style="color:#64748b;">Registration Reference:</span>
+                                <strong>${Utils.escHtml(data.registration_ref)}</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #e2e8f0;">
+                                <span style="color:#64748b;">Selected Session:</span>
+                                <strong>${Utils.escHtml(camp?.title || 'Summer Clinic Session')}</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; padding:8px 0;">
+                                <span style="color:#64748b;">Total Amount:</span>
+                                <strong style="color:var(--scb-fe-teal); font-size:16px;">${Utils.formatCurrency(data.amount || camp?.price || 499)} (${data.status === 'confirmed' ? 'Approved' : 'Pending Payment'})</strong>
+                            </div>
                         </div>
-                        <a href="javascript:location.reload()" class="scb-fe-btn scb-fe-btn--navy">View All Camps</a>
+
+                        <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px 16px; margin-bottom:24px; font-size:13px; color:#166534; display:flex; align-items:center; justify-content:center; gap:8px;">
+                            <span>📧 A copy of your completed signed form has also been emailed to you.</span>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:12px; max-width:380px; margin:0 auto;">
+                            ${data.pdf_url ? `
+                                <a href="${Utils.safeUrl(data.pdf_url)}" target="_blank" download class="scb-fe-btn scb-fe-btn--primary" style="padding:14px; font-size:15px; font-weight:700;">
+                                    📥 Download Completed Registration Form (PDF)
+                                </a>
+                            ` : ''}
+
+                            ${data.checkout_url ? `
+                                <a href="${Utils.safeUrl(data.checkout_url)}" class="scb-fe-btn scb-fe-btn--teal" style="padding:14px; font-size:15px; font-weight:700;">
+                                    💳 Proceed to Online Checkout
+                                </a>
+                            ` : ''}
+
+                            <a href="javascript:location.reload()" class="scb-fe-btn scb-fe-btn--secondary" style="padding:12px; font-size:14px;">
+                                Return to Summer Clinics
+                            </a>
+                        </div>
                     </div>
                 `;
 
             } catch (err) {
-                Toast.error('Connection Error', err.message || 'Registration error. Please try again.');
+                Toast.error('Network Error', 'An error occurred while submitting your registration. Please try again.');
                 btn.disabled = false;
-                btn.textContent = 'Complete Registration';
+                btn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp?.price || 499)})`;
             }
         }
     };

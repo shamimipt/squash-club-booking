@@ -116,6 +116,11 @@ const SCB = (function ($) {
         safeUrl(url) {
             if (!url) return '';
             let str = String(url).trim();
+            if (str.startsWith('://')) {
+                str = (window.location.protocol || 'http:') + str;
+            } else if (str.startsWith('//')) {
+                str = (window.location.protocol || 'http:') + str;
+            }
             if (window.location.protocol === 'https:' && str.startsWith('http://')) {
                 str = 'https://' + str.slice(7);
             }
@@ -3977,8 +3982,8 @@ const SCB = (function ($) {
                         const pct = Math.min(100, Math.round((regCount / cap) * 100));
 
                         return `
-                                    <div class="scb-card" style="display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;">
-                                        ${c.image_url ? `<img src="${Utils.safeUrl(c.image_url)}" alt="${Utils.escHtml(c.title)}" style="width:100%;height:160px;object-fit:cover;" onerror="this.style.display='none';">` : ''}
+                                    <div class="scb-card" style="display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;padding:0;">
+                                        ${c.image_url ? `<img src="${Utils.safeUrl(c.image_url)}" alt="${Utils.escHtml(c.title)}" style="width:100%;height:160px;object-fit:cover;display:block;" onerror="this.onerror=null; this.src='${Utils.safeUrl(CONFIG.pluginUrl)}assets/frontend/images/camps/camp-1.jpg';">` : `<img src="${Utils.safeUrl(CONFIG.pluginUrl)}assets/frontend/images/camps/camp-1.jpg" alt="${Utils.escHtml(c.title)}" style="width:100%;height:160px;object-fit:cover;display:block;">`}
                                         <div class="scb-card__body">
                                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                                                 <h3 style="margin:0;font-size:16px;font-weight:700;">${Utils.escHtml(c.title)}</h3>
@@ -4371,12 +4376,13 @@ const SCB = (function ($) {
             return `
                 ${ViewUtils.sortHeader('Reference', 'registration_ref', k, o)}
                 ${ViewUtils.sortHeader('Student', 'student_name', k, o)}
-                ${ViewUtils.sortHeader('Camp', 'camp_title', k, o)}
+                ${ViewUtils.sortHeader('Camp / Clinic', 'camp_title', k, o)}
                 ${ViewUtils.sortHeader('Parent / Contact', 'parent_name', k, o)}
                 ${ViewUtils.sortHeader('Status', 'registration_status', k, o)}
                 ${ViewUtils.sortHeader('Payment', 'payment_status', k, o)}
                 ${ViewUtils.sortHeader('Amount', 'amount', k, o)}
                 ${ViewUtils.sortHeader('Date', 'created_at', k, o)}
+                <th style="text-align:right;">Actions</th>
             `;
         },
 
@@ -4390,34 +4396,136 @@ const SCB = (function ($) {
                     order: this.state.order,
                 });
                 const items = res.data?.items || [];
+                this._items = items;
 
                 if (!items.length) {
-                    tbody.innerHTML = '<tr><td colspan="8"><div class="scb-empty-state"><div class="scb-empty-state__title">No camp registrations found</div></div></td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9"><div class="scb-empty-state"><div class="scb-empty-state__title">No camp registrations found</div></div></td></tr>';
                     return;
                 }
 
-                tbody.innerHTML = items.map(r => `
+                tbody.innerHTML = items.map(r => {
+                    const pdfUrl = r.pdf_url || (CONFIG.restUrl + 'camp-registrations/' + r.id + '/pdf');
+                    return `
                     <tr>
                         <td><strong>${Utils.escHtml(r.registration_ref)}</strong></td>
                         <td>
                             <strong>${Utils.escHtml(r.student_name)}</strong>
-                            ${r.student_age ? `<div style="font-size:12px;color:var(--scb-text-muted);">Age ${r.student_age}</div>` : ''}
+                            <div style="font-size:12px;color:var(--scb-text-muted);">
+                                ${r.student_gender ? Utils.escHtml(r.student_gender) + ' &bull; ' : ''}
+                                ${r.student_age ? 'Age ' + r.student_age : ''}
+                            </div>
                         </td>
-                        <td>${Utils.escHtml(r.camp_title || 'Summer Camp')}</td>
+                        <td>
+                            <strong>${Utils.escHtml(r.camp_title || 'Summer Clinic')}</strong>
+                            ${r.selected_clinics ? `<div style="font-size:11px;color:#0284c7;">Multi-Session Registration</div>` : ''}
+                        </td>
                         <td>
                             <div>${Utils.escHtml(r.parent_name)}</div>
-                            <div style="font-size:12px;color:var(--scb-text-muted);">${Utils.escHtml(r.parent_email)} · ${Utils.escHtml(r.parent_phone || '')}</div>
+                            <div style="font-size:12px;color:var(--scb-text-muted);">${Utils.escHtml(r.parent_email)} &bull; ${Utils.escHtml(r.parent_phone || '')}</div>
                         </td>
                         <td>${Utils.statusBadge(r.registration_status, 'camp')}</td>
                         <td>${Utils.statusBadge(r.payment_status, 'payment')}</td>
-                        <td>${Utils.formatCurrency(r.amount)}</td>
+                        <td><strong>${Utils.formatCurrency(r.amount)}</strong></td>
                         <td>${Utils.formatDate(r.created_at)}</td>
+                        <td style="text-align:right;">
+                            <div style="display:inline-flex;gap:6px;">
+                                <a href="${Utils.safeUrl(pdfUrl)}" target="_blank" class="scb-btn scb-btn--secondary scb-btn--sm" title="Download Registration PDF" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                                    📥 PDF
+                                </a>
+                                <button class="scb-btn scb-btn--secondary scb-btn--sm scb-view-reg-btn" data-id="${r.id}" title="View Full Details">
+                                    👁️
+                                </button>
+                            </div>
+                        </td>
                     </tr>
-                `).join('');
+                    `;
+                }).join('');
+
+                // Bind view details buttons
+                tbody.querySelectorAll('.scb-view-reg-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const regId = parseInt(btn.dataset.id, 10);
+                        const reg = (this._items || []).find(x => parseInt(x.id, 10) === regId);
+                        if (reg) this.showRegistrationDetailsModal(reg);
+                    });
+                });
 
             } catch (err) {
                 Toast.error('Could not load registrations', err.message);
             }
+        },
+
+        showRegistrationDetailsModal(r) {
+            const pdfUrl = r.pdf_url || (CONFIG.restUrl + 'camp-registrations/' + r.id + '/pdf');
+            const modalHtml = `
+                <div class="scb-modal-overlay is-active" id="scb-reg-detail-modal">
+                    <div class="scb-modal" style="max-width:680px;">
+                        <div class="scb-modal__header">
+                            <div>
+                                <h3 class="scb-modal__title">Registration Details: ${Utils.escHtml(r.registration_ref)}</h3>
+                                <div style="font-size:13px;color:var(--scb-text-muted);margin-top:2px;">Submitted on ${Utils.formatDate(r.created_at)}</div>
+                            </div>
+                            <button class="scb-modal__close" id="scb-reg-detail-close">&times;</button>
+                        </div>
+                        <div class="scb-modal__body" style="display:flex;flex-direction:column;gap:18px;">
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;background:#f8fafc;padding:14px;border-radius:8px;border:1px solid #e2e8f0;">
+                                <div><span style="color:#64748b;font-size:12px;">Status:</span><br>${Utils.statusBadge(r.registration_status, 'camp')}</div>
+                                <div><span style="color:#64748b;font-size:12px;">Payment:</span><br>${Utils.statusBadge(r.payment_status, 'payment')} — <strong>${Utils.formatCurrency(r.amount)}</strong></div>
+                            </div>
+
+                            <div>
+                                <h4 style="margin:0 0 8px 0;font-size:14px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Player Information</h4>
+                                <table style="width:100%;font-size:13px;line-height:1.6;">
+                                    <tr><td style="width:30%;color:#64748b;">Name:</td><td><strong>${Utils.escHtml(r.student_name)}</strong></td></tr>
+                                    <tr><td style="color:#64748b;">Gender:</td><td>${Utils.escHtml(r.student_gender || '—')}</td></tr>
+                                    <tr><td style="color:#64748b;">DOB / Age:</td><td>${Utils.escHtml(r.student_dob || '—')} (${r.student_age ? 'Age ' + r.student_age : '—'})</td></tr>
+                                    <tr><td style="color:#64748b;">Address:</td><td>${Utils.escHtml(r.address || '—')}, ${Utils.escHtml(r.city || '')} ${Utils.escHtml(r.state || '')} ${Utils.escHtml(r.zip || '')}</td></tr>
+                                    <tr><td style="color:#64748b;">Squash Experience:</td><td>${Utils.escHtml(r.squash_experience || r.skill_level || '—')}</td></tr>
+                                </table>
+                            </div>
+
+                            <div>
+                                <h4 style="margin:0 0 8px 0;font-size:14px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Parent &amp; Emergency Contact</h4>
+                                <table style="width:100%;font-size:13px;line-height:1.6;">
+                                    <tr><td style="width:30%;color:#64748b;">Parent Name:</td><td>${Utils.escHtml(r.parent_name)}</td></tr>
+                                    <tr><td style="color:#64748b;">Email / Phone:</td><td>${Utils.escHtml(r.parent_email)} &bull; ${Utils.escHtml(r.parent_phone || '—')}</td></tr>
+                                    <tr><td style="color:#64748b;">Emergency Contact:</td><td>${Utils.escHtml(r.emergency_contact || '—')}</td></tr>
+                                    <tr><td style="color:#64748b;">Insurance:</td><td>${Utils.escHtml(r.insurance_carrier || '—')} (Policy: ${Utils.escHtml(r.insurance_policy_number || '—')})</td></tr>
+                                    ${r.additional_notes ? `<tr><td style="color:#64748b;">Medical Notes:</td><td>${Utils.escHtml(r.additional_notes)}</td></tr>` : ''}
+                                </table>
+                            </div>
+
+                            ${r.signature_data ? `
+                            <div>
+                                <h4 style="margin:0 0 8px 0;font-size:14px;color:#0f172a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Digital Signature</h4>
+                                <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:8px;display:inline-block;">
+                                    <img src="${r.signature_data}" style="max-height:50px;display:block;" alt="Signature">
+                                </div>
+                                <div style="font-size:11px;color:#64748b;margin-top:4px;">Date: ${Utils.escHtml(r.signature_date || '')}</div>
+                            </div>
+                            ` : ''}
+                        </div>
+                        <div class="scb-modal__footer" style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-top:1px solid #e2e8f0;background:#f8fafc;">
+                            <a href="${Utils.safeUrl(pdfUrl)}" target="_blank" class="scb-btn scb-btn--primary">
+                                📥 Download Official Signed PDF
+                            </a>
+                            <button class="scb-btn scb-btn--secondary" id="scb-reg-detail-close-btn">Close</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = modalHtml;
+            const modalEl = wrapper.firstElementChild;
+            document.body.appendChild(modalEl);
+
+            const remove = () => modalEl.remove();
+            modalEl.querySelector('#scb-reg-detail-close')?.addEventListener('click', remove);
+            modalEl.querySelector('#scb-reg-detail-close-btn')?.addEventListener('click', remove);
+            modalEl.addEventListener('click', (e) => {
+                if (e.target === modalEl) remove();
+            });
         }
     };
 

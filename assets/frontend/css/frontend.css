@@ -956,3 +956,86 @@ button.scb-fe-btn--full {
 @keyframes scb-spin {
     to { transform: rotate(360deg); }
 }
+
+/* ── 2027 Summer Clinic Series & Signature Pad Styles ──────────────── */
+.scb-clinic-select-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 14px;
+}
+.scb-clinic-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.scb-clinic-item:hover {
+    border-color: #0284c7;
+    background: #f0f9ff;
+}
+.scb-clinic-item.is-selected {
+    border-color: #0284c7;
+    background: #f0fdf4;
+}
+.scb-clinic-item input[type="checkbox"] {
+    margin-top: 3px;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #0284c7;
+}
+.scb-signature-box {
+    margin: 16px 0;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+}
+.scb-signature-canvas-wrapper {
+    background: #ffffff;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+    margin-top: 8px;
+}
+.scb-signature-canvas {
+    width: 100%;
+    height: 120px;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+}
+.scb-signature-hint {
+    position: absolute;
+    bottom: 6px;
+    right: 10px;
+    font-size: 11px;
+    color: #94a3b8;
+    pointer-events: none;
+}
+.scb-legal-scroll {
+    max-height: 140px;
+    overflow-y: auto;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+.scb-legal-scroll strong {
+    color: #0f172a;
+}

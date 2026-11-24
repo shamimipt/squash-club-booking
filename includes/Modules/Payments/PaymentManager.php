@@ -195,7 +195,20 @@ class PaymentManager {
             if ( $product_id ) {
                 $item->set_product_id( $product_id );
             }
-            $item->set_name( $c->title . ' — Student: ' . $r->student_name . ' (' . $r->registration_ref . ')' );
+
+            $camp_title = $c->title;
+            if ( ! empty( $r->selected_clinics ) ) {
+                $c_ids = json_decode( $r->selected_clinics, true );
+                if ( is_array( $c_ids ) && count( $c_ids ) > 1 ) {
+                    $in_clause = implode( ',', array_map( 'absint', $c_ids ) );
+                    $c_titles  = $wpdb->get_col( "SELECT title FROM {$wpdb->prefix}scb_camps WHERE id IN ({$in_clause}) ORDER BY start_date ASC" );
+                    if ( ! empty( $c_titles ) ) {
+                        $camp_title = 'LearnSquash Summer Clinic (' . implode( ', ', $c_titles ) . ')';
+                    }
+                }
+            }
+
+            $item->set_name( $camp_title . ' — Student: ' . $r->student_name . ' (' . $r->registration_ref . ')' );
             $item->set_quantity( 1 );
             $item->set_subtotal( $price );
             $item->set_total( $price );

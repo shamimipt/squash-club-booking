@@ -65,7 +65,15 @@ class CampController {
         if ( ! empty( $items ) ) {
             foreach ( $items as &$it ) {
                 if ( ! empty( $it['image_url'] ) ) {
-                    $it['image_url'] = set_url_scheme( $it['image_url'] );
+                    $img = $it['image_url'];
+                    if ( str_starts_with( $img, '://' ) ) {
+                        $img = ( is_ssl() ? 'https' : 'http' ) . $img;
+                    } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                        $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
+                    }
+                    $it['image_url'] = set_url_scheme( $img );
+                } else {
+                    $it['image_url'] = plugins_url( 'assets/frontend/images/camps/camp-1.jpg', SCB_PLUGIN_FILE );
                 }
                 // Dynamically sync registered_count with actual active registrations from scb_camp_registrations
                 $real_count   = isset( $it['active_registrations_count'] ) ? (int) $it['active_registrations_count'] : 0;
@@ -145,10 +153,30 @@ class CampController {
             $c->registered_count = $active_count;
         }
 
-        if ( is_array( $c ) && ! empty( $c['image_url'] ) ) {
-            $c['image_url'] = set_url_scheme( $c['image_url'] );
-        } elseif ( is_object( $c ) && ! empty( $c->image_url ) ) {
-            $c->image_url = set_url_scheme( $c->image_url );
+        if ( is_array( $c ) ) {
+            $img = ! empty( $c['image_url'] ) ? $c['image_url'] : '';
+            if ( ! empty( $img ) ) {
+                if ( str_starts_with( $img, '://' ) ) {
+                    $img = ( is_ssl() ? 'https' : 'http' ) . $img;
+                } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                    $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
+                }
+                $c['image_url'] = set_url_scheme( $img );
+            } else {
+                $c['image_url'] = plugins_url( 'assets/frontend/images/camps/camp-1.jpg', SCB_PLUGIN_FILE );
+            }
+        } elseif ( is_object( $c ) ) {
+            $img = ! empty( $c->image_url ) ? $c->image_url : '';
+            if ( ! empty( $img ) ) {
+                if ( str_starts_with( $img, '://' ) ) {
+                    $img = ( is_ssl() ? 'https' : 'http' ) . $img;
+                } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                    $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
+                }
+                $c->image_url = set_url_scheme( $img );
+            } else {
+                $c->image_url = plugins_url( 'assets/frontend/images/camps/camp-1.jpg', SCB_PLUGIN_FILE );
+            }
         }
 
         return rest_ensure_response( [ 'success' => true, 'data' => $c ] );
@@ -417,9 +445,61 @@ class CampController {
 
         $items = $wpdb->get_results( empty( $params ) ? $sql : $wpdb->prepare( $sql, $params ), ARRAY_A );
 
+        if ( ! empty( $items ) ) {
+            foreach ( $items as &$it ) {
+                $it['pdf_url'] = rest_url( 'scb/v1/camp-registrations/' . $it['id'] . '/pdf' );
+            }
+            unset( $it );
+        }
+
         return rest_ensure_response( [
             'success' => true,
             'data'    => [ 'items' => $items ?: [] ],
         ] );
+    }
+
+    /**
+     * Download or stream the generated registration PDF.
+     *
+     * @param \WP_REST_Request $r
+     * @return \WP_REST_Response|void
+     */
+    public static function download_pdf( \WP_REST_Request $r ) {
+        global $wpdb;
+
+        $id  = absint( $r->get_param( 'id' ) );
+        $reg = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}scb_camp_registrations WHERE id = %d", $id ) );
+
+        if ( ! $reg ) {
+            return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Registration not found.', 'squash-club-booking' ) ], 404 );
+        }
+
+        // Check permission: either admin or current user owns this registration
+        $is_admin = current_user_can( 'manage_options' ) || current_user_can( 'edit_shop_orders' );
+        $is_owner = is_user_logged_in() && (int) get_current_user_id() === (int) $reg->customer_user_id;
+
+        if ( ! $is_admin && ! $is_owner ) {
+            return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'You do not have permission to download this document.', 'squash-club-booking' ) ], 403 );
+        }
+
+        // If PDF does not exist on disk, generate it now
+        if ( empty( $reg->pdf_path ) || ! file_exists( $reg->pdf_path ) ) {
+            $gen = \SquashClubBooking\Modules\Camps\CampPdfGenerator::generate( $id );
+            if ( ! $gen['success'] || empty( $gen['file_path'] ) || ! file_exists( $gen['file_path'] ) ) {
+                return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Failed to generate PDF document.', 'squash-club-booking' ) ], 500 );
+            }
+            $pdf_path = $gen['file_path'];
+        } else {
+            $pdf_path = $reg->pdf_path;
+        }
+
+        $filename = 'Registration_' . sanitize_file_name( $reg->registration_ref ) . '.pdf';
+
+        nocache_headers();
+        header( 'Content-Type: application/pdf' );
+        header( 'Content-Disposition: inline; filename="' . $filename . '"' );
+        header( 'Content-Length: ' . filesize( $pdf_path ) );
+        readfile( $pdf_path );
+        exit;
     }
 }
