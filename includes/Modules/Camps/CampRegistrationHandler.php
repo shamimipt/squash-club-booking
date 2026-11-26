@@ -260,20 +260,25 @@ class CampRegistrationHandler {
 
         $new_reg = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}scb_camp_registrations WHERE id = %d", $reg_id ) );
 
-        // 1. Generate dynamic PDF
-        $pdf_res  = CampPdfGenerator::generate( $reg_id );
-        $pdf_url  = $pdf_res['url'] ?? '';
-        $pdf_path = $pdf_res['file_path'] ?? '';
-
-        // 2. WooCommerce order creation if price > 0
+        // 1. WooCommerce order creation if price > 0
         $checkout_url = '';
         if ( $total_price > 0 && PaymentManager::is_available() ) {
             $order_info   = PaymentManager::create_order_for_camp( $new_reg, $primary_camp );
-            $checkout_url = $order_info['checkout_url'];
+            $checkout_url = $order_info['checkout_url'] ?? '';
         }
 
-        // 3. Email notifications with attached PDF
-        NotificationModule::send_camp_confirmation( $new_reg, $primary_camp, $pdf_path );
+        $pdf_url  = '';
+        $pdf_path = '';
+
+        // Only generate PDF & send confirmation email immediately if the camp is free or payment gateway is unavailable.
+        // For paid camps, the PDF is generated and emailed only AFTER payment is completed successfully in PaymentModule::on_order_paid.
+        if ( empty( $checkout_url ) ) {
+            $pdf_res  = CampPdfGenerator::generate( $reg_id );
+            $pdf_url  = $pdf_res['url'] ?? '';
+            $pdf_path = $pdf_res['file_path'] ?? '';
+
+            NotificationModule::send_camp_confirmation( $new_reg, $primary_camp, $pdf_path );
+        }
 
         AuditLog::log(
             'camp_registered',
@@ -291,7 +296,9 @@ class CampRegistrationHandler {
             'checkout_url'     => $checkout_url,
             'status'           => $reg_status,
             'amount'           => $total_price,
-            'message'          => __( 'Summer clinic registration submitted successfully! Your completed registration form has been generated and emailed to you.', 'squash-club-booking' ),
+            'message'          => ! empty( $checkout_url )
+                ? __( 'Registration details saved. Redirecting to checkout…', 'squash-club-booking' )
+                : __( 'Summer clinic registration submitted successfully! Your completed registration form has been generated and emailed to you.', 'squash-club-booking' ),
         ] );
     }
 }

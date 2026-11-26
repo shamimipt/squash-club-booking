@@ -57,6 +57,10 @@ class PaymentModule {
         // Filter order status upon payment complete (auto-complete booking orders).
         add_filter( 'woocommerce_payment_complete_order_status', [ $this, 'filter_autocomplete_order_status' ], 10, 3 );
 
+        // Camp registration PDF download on thank you & order details pages.
+        add_action( 'woocommerce_thankyou',                         [ $this, 'render_camp_order_thankyou' ], 10, 1 );
+        add_action( 'woocommerce_order_details_after_order_table', [ $this, 'render_camp_order_thankyou' ], 10, 1 );
+
         // Abandoned capacity cleanup cron.
         add_action( 'scb_hourly_capacity_cleanup',       [ $this, 'cron_release_abandoned_reservations' ] );
         add_action( 'scb_expire_payment_reservations',   [ $this, 'cron_release_abandoned_reservations' ] );
@@ -241,6 +245,23 @@ class PaymentModule {
                     [ 'payment_status' => $reg->payment_status ],
                     [ 'payment_status' => 'paid', 'order_id' => $order_id ]
                 );
+
+                // Generate dynamic PDF now that payment has been successfully confirmed!
+                $pdf_res  = \SquashClubBooking\Modules\Camps\CampPdfGenerator::generate( (int) $camp_reg_id );
+                $pdf_path = $pdf_res['file_path'] ?? '';
+                $pdf_url  = $pdf_res['url'] ?? '';
+
+                if ( $order && $pdf_url ) {
+                    $order->update_meta_data( '_scb_camp_pdf_url', $pdf_url );
+                    $order->save();
+                }
+
+                // Send official confirmation email with signed PDF attached!
+                $primary_camp = $wpdb->get_row( $wpdb->prepare(
+                    "SELECT * FROM {$wpdb->prefix}scb_camps WHERE id = %d",
+                    $reg->camp_id
+                ) );
+                NotificationModule::send_camp_confirmation( $reg, $primary_camp, $pdf_path );
             }
         }
 
@@ -924,5 +945,112 @@ class PaymentModule {
         }
 
         return [ 'synced' => $synced ];
+    }
+
+    /**
+     * Display Summer Clinic Registration details and PDF Download button on the WooCommerce Order Received (thankyou) page
+     * and on the My Account View Order page once payment is successfully completed.
+     *
+     * @param int|\WC_Order $order_id_or_order
+     */
+    public function render_camp_order_thankyou( $order_id_or_order ): void {
+        static $rendered_orders = [];
+
+        $order = is_numeric( $order_id_or_order ) ? wc_get_order( (int) $order_id_or_order ) : $order_id_or_order;
+        if ( ! $order ) {
+            return;
+        }
+
+        $order_id = $order->get_id();
+        if ( isset( $rendered_orders[ $order_id ] ) ) {
+            return;
+        }
+
+        $camp_reg_id = (int) $order->get_meta( '_scb_camp_registration_id' );
+        if ( ! $camp_reg_id ) {
+            return;
+        }
+
+        $rendered_orders[ $order_id ] = true;
+
+        global $wpdb;
+        $reg = $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM {$wpdb->prefix}scb_camp_registrations WHERE id = %d",
+            $camp_reg_id
+        ), ARRAY_A );
+
+        if ( ! $reg ) {
+            return;
+        }
+
+        // Only display if payment is completed/processing or registration is marked paid
+        $is_paid = ( $reg['payment_status'] === 'paid' ) || $order->is_paid() || $order->has_status( [ 'completed', 'processing' ] );
+        if ( ! $is_paid ) {
+            return;
+        }
+
+        // Retrieve or generate PDF
+        $upload_dir = wp_upload_dir();
+        $dir_path   = trailingslashit( $upload_dir['basedir'] ) . 'scb-documents';
+        $dir_url    = trailingslashit( $upload_dir['baseurl'] ) . 'scb-documents';
+        $filename   = 'Registration_' . sanitize_file_name( $reg['registration_ref'] ) . '.pdf';
+        $file_path  = $dir_path . '/' . $filename;
+        $pdf_url    = '';
+
+        if ( file_exists( $file_path ) ) {
+            $pdf_url = $dir_url . '/' . $filename;
+        } else {
+            $pdf_res = \SquashClubBooking\Modules\Camps\CampPdfGenerator::generate( $camp_reg_id );
+            $pdf_url = $pdf_res['url'] ?? '';
+        }
+
+        if ( empty( $pdf_url ) ) {
+            return;
+        }
+
+        $primary_camp = $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM {$wpdb->prefix}scb_camps WHERE id = %d",
+            $reg['camp_id']
+        ), ARRAY_A );
+        $camp_title = $primary_camp['title'] ?? 'Junior Summer Clinic';
+        ?>
+        <div style="margin: 28px 0; padding: 24px; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 12px; box-shadow: 0 4px 14px rgba(22,101,52,0.06);">
+            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #16a34a; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex-shrink: 0;">✓</div>
+                <div>
+                    <h3 style="margin: 0; font-size: 20px; font-weight: 800; color: #14532d;">Summer Clinic Registration &amp; PDF Generated!</h3>
+                    <p style="margin: 3px 0 0; font-size: 14px; color: #166534;">Your payment has been successfully completed and your official signed registration form is ready.</p>
+                </div>
+            </div>
+
+            <div style="background: #ffffff; border: 1px solid #dcfce7; border-radius: 8px; padding: 16px 20px; margin-bottom: 18px; font-size: 14px; color: #334155;">
+                <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e2e8f0;">
+                    <span style="color: #64748b;">Registration Reference:</span>
+                    <strong><?php echo esc_html( $reg['registration_ref'] ); ?></strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e2e8f0;">
+                    <span style="color: #64748b;">Player / Student:</span>
+                    <strong><?php echo esc_html( $reg['student_name'] ); ?></strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e2e8f0;">
+                    <span style="color: #64748b;">Clinic:</span>
+                    <strong><?php echo esc_html( $camp_title ); ?></strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 6px 0;">
+                    <span style="color: #64748b;">Payment Status:</span>
+                    <strong style="color: #16a34a;">PAID (<?php echo esc_html( wp_strip_all_tags( wc_price( $order->get_total() ) ) ); ?>)</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+                <a href="<?php echo esc_url( $pdf_url ); ?>" target="_blank" download class="button" style="background: #dc2626 !important; color: #ffffff !important; padding: 13px 24px !important; border-radius: 8px !important; font-weight: 700 !important; font-size: 15px !important; text-decoration: none !important; display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; box-shadow: 0 4px 10px rgba(220,38,38,0.25);">
+                    📥 Download Completed Registration Form (PDF)
+                </a>
+                <span style="font-size: 13px; color: #166534; display: inline-flex; align-items: center; gap: 6px;">
+                    ✉️ A copy of this PDF has also been sent to <strong><?php echo esc_html( $reg['parent_email'] ); ?></strong>
+                </span>
+            </div>
+        </div>
+        <?php
     }
 }

@@ -586,6 +586,16 @@ class RestApi {
 
         if ( $reg ) {
             unset( $reg['ip_address'] );
+            $reg['pdf_url'] = '';
+            if ( $reg['payment_status'] === 'paid' && ! empty( $reg['registration_ref'] ) ) {
+                $upload_dir = wp_upload_dir();
+                $dir_path   = trailingslashit( $upload_dir['basedir'] ) . 'scb-documents';
+                $dir_url    = trailingslashit( $upload_dir['baseurl'] ) . 'scb-documents';
+                $filename   = 'Registration_' . sanitize_file_name( $reg['registration_ref'] ) . '.pdf';
+                if ( file_exists( $dir_path . '/' . $filename ) ) {
+                    $reg['pdf_url'] = $dir_url . '/' . $filename;
+                }
+            }
             if ( ! empty( $reg['wc_order_id'] ) && function_exists( 'wc_get_order' ) ) {
                 $order = wc_get_order( (int) $reg['wc_order_id'] );
                 if ( $order && $order->needs_payment() ) {
@@ -630,6 +640,23 @@ class RestApi {
             $user_id,
             $email
         ), ARRAY_A );
+
+        $upload_dir = wp_upload_dir();
+        $dir_path   = trailingslashit( $upload_dir['basedir'] ) . 'scb-documents';
+        $dir_url    = trailingslashit( $upload_dir['baseurl'] ) . 'scb-documents';
+
+        if ( ! empty( $camps ) ) {
+            foreach ( $camps as &$cp ) {
+                $cp['pdf_url'] = '';
+                if ( ( $cp['payment_status'] ?? '' ) === 'paid' && ! empty( $cp['registration_ref'] ) ) {
+                    $filename = 'Registration_' . sanitize_file_name( $cp['registration_ref'] ) . '.pdf';
+                    if ( file_exists( $dir_path . '/' . $filename ) ) {
+                        $cp['pdf_url'] = $dir_url . '/' . $filename;
+                    }
+                }
+            }
+            unset( $cp );
+        }
 
         return rest_ensure_response( [
             'success' => true,

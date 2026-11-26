@@ -130,26 +130,37 @@ class CampPdfGenerator {
         $total_amount = floatval( $reg['amount'] );
         $pay_status   = strtoupper( $reg['payment_status'] ?? 'UNPAID' );
 
-        // Build clinic list rows
+        // Filter only the clinic(s) for which registration was made
+        $registered_clinics = array_filter( $all_clinics, function( $c ) use ( $selected_ids ) {
+            return in_array( (int) $c['id'], $selected_ids, true );
+        } );
+
+        if ( empty( $registered_clinics ) && ! empty( $all_clinics ) ) {
+            $registered_clinics = [ $all_clinics[0] ];
+        }
+
         $clinics_html = '';
-        $matched_count = 0;
-        foreach ( $all_clinics as $c ) {
-            $is_selected = in_array( (int) $c['id'], $selected_ids, true );
-            if ( $is_selected ) {
-                $matched_count++;
+        foreach ( $registered_clinics as $c ) {
+            $dates_str = '';
+            if ( ! empty( $c['start_date'] ) && ! empty( $c['end_date'] ) ) {
+                $dates_str = date( 'M j, Y', strtotime( $c['start_date'] ) ) . ' – ' . date( 'M j, Y', strtotime( $c['end_date'] ) );
             }
-            $check_mark = $is_selected ? '&#9745;' : '&#9744;'; // Unicode checked/unchecked box
-            $box_style  = $is_selected ? 'background-color: #ecfdf5; font-weight: bold; color: #065f46;' : 'color: #334155;';
-            $badge      = $is_selected ? '<span style="display:inline-block; background:#10b981; color:#fff; font-size:9px; font-weight:bold; padding:2px 6px; border-radius:3px; margin-left:6px;">REGISTERED</span>' : '';
+            $sched_str = $c['schedule_details'] ?? '10:00 AM – 3:00 PM';
+            $loc_str   = ! empty( $c['location'] ) ? $c['location'] : 'The Winsor School Squash Center (102 Pilgrim Rd., Boston MA)';
 
             $clinics_html .= '
-            <tr style="' . $box_style . '">
-                <td style="width: 32px; text-align: center; font-size: 14px; padding: 5px 4px; border-bottom: 1px solid #e2e8f0;">' . $check_mark . '</td>
-                <td style="padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px;">
-                    ' . esc_html( $c['title'] ) . ' ' . $badge . '
-                    <div style="font-size: 10px; color: #64748b; margin-top: 1px;">' . esc_html( $c['schedule_details'] ?? '' ) . '</div>
+            <tr style="background-color: #f0fdf4;">
+                <td style="padding: 7px 10px; border: 1px solid #cbd5e1; font-size: 11px;">
+                    <strong style="color: #0f172a; font-size: 12px;">' . esc_html( $c['title'] ) . '</strong>
+                    <span style="display:inline-block; background:#16a34a; color:#fff; font-size:9px; font-weight:bold; padding:2px 7px; border-radius:3px; margin-left:6px;">REGISTERED</span>
+                    <div style="font-size: 10px; color: #475569; margin-top: 3px;">
+                        <strong>Dates:</strong> ' . esc_html( $dates_str ) . ' &bull; <strong>Time:</strong> ' . esc_html( $sched_str ) . '
+                    </div>
+                    <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">
+                        <strong>Location:</strong> ' . esc_html( $loc_str ) . '
+                    </div>
                 </td>
-                <td style="width: 100px; text-align: right; padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: bold;">
+                <td style="width: 100px; text-align: right; vertical-align: middle; padding: 7px 10px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: bold; color: #0284c7;">
                     $' . number_format( (float) $c['price'], 2 ) . '
                 </td>
             </tr>';
@@ -333,13 +344,12 @@ class CampPdfGenerator {
         </tr>
     </table>
 
-    <div class="section-title">2. Clinic Selection — The Winsor School Squash Center (102 Pilgrim Rd., Boston MA)</div>
+    <div class="section-title">2. Registered Clinic Session — The Winsor School Squash Center (102 Pilgrim Rd., Boston MA)</div>
     <table class="data-table" style="margin-bottom: 4px;">
         <thead>
             <tr style="background:#f1f5f9; color:#475569; font-size:9.5px;">
-                <th style="padding:4px; text-align:center;">Select</th>
-                <th style="padding:4px; text-align:left;">Clinic Session & Dates</th>
-                <th style="padding:4px; text-align:right;">Fee</th>
+                <th style="padding:5px 8px; text-align:left;">Clinic Session &amp; Schedule Details</th>
+                <th style="padding:5px 8px; text-align:right; width:100px;">Fee</th>
             </tr>
         </thead>
         <tbody>
@@ -354,7 +364,7 @@ class CampPdfGenerator {
     <div class="summary-box">
         <table style="width:100%; border:none;">
             <tr>
-                <td style="border:none; font-size:10px;"><strong>Selected Sessions:</strong> ' . $matched_count . ' clinic(s)</td>
+                <td style="border:none; font-size:10px;"><strong>Selected Session:</strong> ' . count( $registered_clinics ) . ' clinic session</td>
                 <td style="border:none; text-align:right; font-size:11px;">
                     <strong>Total Fee: $' . number_format( $total_amount, 2 ) . '</strong>
                     <span style="display:inline-block; margin-left:8px; padding:2px 8px; border-radius:3px; background:' . ( $pay_status === 'PAID' ? '#dcfce7; color:#15803d;' : '#fef3c7; color:#b45309;' ) . ' font-weight:bold; font-size:9px;">
@@ -402,22 +412,6 @@ class CampPdfGenerator {
         <span>Signed: <span class="sig-line">' . ( $sig_img_html ?: '<span style="font-family:cursive, italic; font-size:13px; color:#0f172a;">' . esc_html( $reg['parent_name'] ) . '</span>' ) . '</span></span>
         <span style="float: right;">Date: <span class="date-line"><strong>' . $sig_date . '</strong></span></span>
     </div>
-
-    <div class="section-title">5. Payment Options & Information</div>
-    <table style="width:100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 10px; background:#f8fafc; font-size: 9.5px;">
-        <tr>
-            <td style="width: 50%; vertical-align: top;">
-                <strong>Electronic Direct Payment:</strong><br>
-                &bull; <strong>Venmo:</strong> User ID: <code>LearnSquash</code><br>
-                &bull; <strong>Zelle:</strong> ID: <code>info@learnsquash.com</code>
-            </td>
-            <td style="width: 50%; vertical-align: top;">
-                <strong>Online Card Checkout:</strong><br>
-                Status: <strong>' . $pay_status . '</strong> ' . ( ! empty( $reg['wc_order_id'] ) ? '(WooCommerce Order #' . $reg['wc_order_id'] . ')' : '' ) . '<br>
-                Registered on: ' . $reg_date . '
-            </td>
-        </tr>
-    </table>
 
 </body>
 </html>';

@@ -1020,7 +1020,7 @@
                             </div>
 
                             <button type="submit" class="scb-fe-btn scb-fe-btn--primary scb-fe-btn--full" id="scb-camp-submit-btn" style="padding:15px;font-size:16px;font-weight:700;">
-                                Submit Registration &amp; Download PDF
+                                Submit &amp; Proceed to Checkout
                             </button>
                         </form>
                     </div>
@@ -1151,7 +1151,7 @@
             const submitBtn = document.getElementById('scb-camp-submit-btn');
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp.price)})`;
+                submitBtn.textContent = `Submit & Proceed to Checkout (${Utils.formatCurrency(camp.price)})`;
             }
 
             // Fill parent information from account if available
@@ -1208,7 +1208,7 @@
             }
 
             btn.disabled = true;
-            btn.textContent = 'Generating Form & Submitting…';
+            btn.textContent = 'Saving Registration & Opening Checkout…';
 
             try {
                 const headers = { 'Content-Type': 'application/json' };
@@ -1257,11 +1257,20 @@
                     const errorMsg = data?.message || data?.data?.message || 'Registration failed. Please try again.';
                     Toast.error('Registration Error', errorMsg);
                     btn.disabled = false;
-                    btn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp?.price || 499)})`;
+                    btn.textContent = `Submit & Proceed to Checkout (${Utils.formatCurrency(camp?.price || 499)})`;
                     return;
                 }
 
                 document.getElementById('scb-camp-modal-overlay').classList.remove('is-active');
+
+                // If checkout URL is present, immediately redirect to WooCommerce checkout!
+                if (data.checkout_url) {
+                    Toast.success('Registration Saved!', 'Redirecting to checkout…');
+                    window.location.href = data.checkout_url;
+                    return;
+                }
+
+                // Fallback for free clinics without payment gateway
                 Toast.success('Registration Completed!', data.message || 'Summer clinic registration submitted.');
 
                 const el = document.getElementById('scb-summer-camp') || document.getElementById('scb-camp-registration');
@@ -1270,7 +1279,7 @@
                         <div class="scb-status-card__icon scb-status-card__icon--success">
                             <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                         </div>
-                        <h2 style="font-size:26px; font-weight:800; margin:12px 0 6px 0; color:#0f172a;">Registration &amp; PDF Generated!</h2>
+                        <h2 style="font-size:26px; font-weight:800; margin:12px 0 6px 0; color:#0f172a;">Registration Completed!</h2>
                         <p style="color:#64748b; font-size:15px; line-height:1.6; margin-bottom:20px;">
                             ${Utils.escHtml(data.message)}
                         </p>
@@ -1286,38 +1295,28 @@
                             </div>
                             <div style="display:flex; justify-content:space-between; padding:8px 0;">
                                 <span style="color:#64748b;">Total Amount:</span>
-                                <strong style="color:var(--scb-fe-teal); font-size:16px;">${Utils.formatCurrency(data.amount || camp?.price || 499)} (${data.status === 'confirmed' ? 'Approved' : 'Pending Payment'})</strong>
+                                <strong style="color:var(--scb-fe-teal); font-size:16px;">${Utils.formatCurrency(data.amount || camp?.price || 0)}</strong>
                             </div>
                         </div>
 
-                        <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px 16px; margin-bottom:24px; font-size:13px; color:#166534; display:flex; align-items:center; justify-content:center; gap:8px;">
-                            <span>📧 A copy of your completed signed form has also been emailed to you.</span>
-                        </div>
-
-                        <div style="display:flex; flex-direction:column; gap:12px; max-width:380px; margin:0 auto;">
-                            ${data.pdf_url ? `
+                        ${data.pdf_url ? `
+                            <div style="display:flex; flex-direction:column; gap:12px; max-width:380px; margin:0 auto 20px;">
                                 <a href="${Utils.safeUrl(data.pdf_url)}" target="_blank" download class="scb-fe-btn scb-fe-btn--primary" style="padding:14px; font-size:15px; font-weight:700;">
                                     📥 Download Completed Registration Form (PDF)
                                 </a>
-                            ` : ''}
+                            </div>
+                        ` : ''}
 
-                            ${data.checkout_url ? `
-                                <a href="${Utils.safeUrl(data.checkout_url)}" class="scb-fe-btn scb-fe-btn--teal" style="padding:14px; font-size:15px; font-weight:700;">
-                                    💳 Proceed to Online Checkout
-                                </a>
-                            ` : ''}
-
-                            <a href="javascript:location.reload()" class="scb-fe-btn scb-fe-btn--secondary" style="padding:12px; font-size:14px;">
-                                Return to Summer Clinics
-                            </a>
-                        </div>
+                        <a href="javascript:location.reload()" class="scb-fe-btn scb-fe-btn--secondary" style="padding:12px; font-size:14px;">
+                            Return to Summer Clinics
+                        </a>
                     </div>
                 `;
 
             } catch (err) {
                 Toast.error('Network Error', 'An error occurred while submitting your registration. Please try again.');
                 btn.disabled = false;
-                btn.textContent = `Submit Registration & Download PDF (${Utils.formatCurrency(camp?.price || 499)})`;
+                btn.textContent = `Submit & Proceed to Checkout (${Utils.formatCurrency(camp?.price || 499)})`;
             }
         }
     };
@@ -1409,6 +1408,13 @@
                                         <span style="font-size:12px;color:#64748b;">Ref: ${Utils.escHtml(c.registration_ref)}</span>
                                         <span class="scb-fe-card__price">${Utils.formatCurrency(c.amount)}</span>
                                     </div>
+                                    ${c.pdf_url ? `
+                                        <div style="margin-top:12px;">
+                                            <a href="${Utils.safeUrl(c.pdf_url)}" target="_blank" download class="scb-fe-btn scb-fe-btn--primary scb-fe-btn--full" style="padding:9px 12px;font-size:13px;font-weight:700;">
+                                                📥 Download Form (PDF)
+                                            </a>
+                                        </div>
+                                    ` : ''}
                                 </div>
                             `).join('')}
                         </div>
@@ -1507,6 +1513,14 @@
                                 <strong style="color:var(--scb-fe-teal);">${Utils.formatCurrency(d.amount)} (${d.payment_status || 'unpaid'})</strong>
                             </div>
                         </div>
+
+                        ${d.pdf_url ? `
+                            <div style="margin-bottom:16px;">
+                                <a href="${Utils.safeUrl(d.pdf_url)}" target="_blank" download class="scb-fe-btn scb-fe-btn--primary" style="padding:10px 18px;font-size:14px;font-weight:700;">
+                                    📥 Download Registration Form (PDF)
+                                </a>
+                            </div>
+                        ` : ''}
 
                         <a href="javascript:location.reload()" class="scb-fe-btn scb-fe-btn--navy">Search Another Reference</a>
                     </div>
