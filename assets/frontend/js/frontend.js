@@ -189,9 +189,12 @@
         slots: [],
         selectedDate: '',
 
-        async init() {
-            const el = document.getElementById('scb-clinic-booking');
-            if (!el) return;
+        async init(scope = document) {
+            const el = (scope instanceof Element && scope.id === 'scb-clinic-booking')
+                ? scope
+                : (scope || document).querySelector('#scb-clinic-booking');
+            if (!el || el.dataset.scbInit === '1') return;
+            el.dataset.scbInit = '1';
 
             const categoryFilter = (el.dataset.category || '').toLowerCase().trim();
             this.category = categoryFilter;
@@ -486,9 +489,12 @@
         selectedType: 'private',
         selectedTime: '',
 
-        async init() {
-            const el = document.getElementById('scb-lesson-booking');
-            if (!el) return;
+        async init(scope = document) {
+            const el = (scope instanceof Element && scope.id === 'scb-lesson-booking')
+                ? scope
+                : (scope || document).querySelector('#scb-lesson-booking');
+            if (!el || el.dataset.scbInit === '1') return;
+            el.dataset.scbInit = '1';
 
             el.innerHTML = '<div style="text-align:center;padding:40px;color:#64748b;">Loading coach availability…</div>';
 
@@ -787,9 +793,13 @@
         camps: [],
         hasDrawn: false,
 
-        async init() {
-            const el = document.getElementById('scb-summer-camp') || document.getElementById('scb-camp-registration');
-            if (!el) return;
+        async init(scope = document) {
+            const root = scope || document;
+            const el = (root instanceof Element && (root.id === 'scb-summer-camp' || root.id === 'scb-camp-registration'))
+                ? root
+                : root.querySelector('#scb-summer-camp, #scb-camp-registration');
+            if (!el || el.dataset.scbInit === '1') return;
+            el.dataset.scbInit = '1';
 
             el.innerHTML = '<div style="text-align:center;padding:40px;color:#64748b;">Loading summer clinic programs…</div>';
 
@@ -1323,9 +1333,12 @@
 
     // ── 4. My Bookings Widget ────────────────────────────────────────────────
     const MyBookings = {
-        async init() {
-            const el = document.getElementById('scb-my-bookings');
-            if (!el) return;
+        async init(scope = document) {
+            const el = (scope instanceof Element && scope.id === 'scb-my-bookings')
+                ? scope
+                : (scope || document).querySelector('#scb-my-bookings');
+            if (!el || el.dataset.scbInit === '1') return;
+            el.dataset.scbInit = '1';
 
             if (!CONFIG.isLoggedIn) {
                 el.innerHTML = `
@@ -1429,9 +1442,12 @@
 
     // ── 5. Booking Status Lookup Widget ──────────────────────────────────────
     const BookingStatus = {
-        async init() {
-            const el = document.getElementById('scb-booking-status');
-            if (!el) return;
+        async init(scope = document) {
+            const el = (scope instanceof Element && scope.id === 'scb-booking-status')
+                ? scope
+                : (scope || document).querySelector('#scb-booking-status');
+            if (!el || el.dataset.scbInit === '1') return;
+            el.dataset.scbInit = '1';
 
             const urlParams = new URLSearchParams(window.location.search);
             const refFromUrl = urlParams.get('ref') || el.dataset.ref || '';
@@ -1539,18 +1555,66 @@
     }
 
     // Auto-boot on DOM ready or immediately if already loaded.
-    function scbBoot() {
-        ClinicBooking.init();
-        LessonBooking.init();
-        CampRegistration.init();
-        MyBookings.init();
-        BookingStatus.init();
+    function scbBoot(scope = document) {
+        ClinicBooking.init(scope);
+        LessonBooking.init(scope);
+        CampRegistration.init(scope);
+        MyBookings.init(scope);
+        BookingStatus.init(scope);
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', scbBoot);
+        document.addEventListener('DOMContentLoaded', () => scbBoot(document));
     } else {
-        scbBoot();
+        scbBoot(document);
+    }
+
+    // Elementor Editor & Frontend live widget initialization.
+    function registerElementorHooks() {
+        if (typeof window.elementorFrontend === 'undefined' || !window.elementorFrontend.hooks) {
+            return;
+        }
+        const widgetHooks = [
+            'scb_sunday_clinic.default',
+            'scb_private_lesson.default',
+            'scb_summer_camp.default',
+            'scb_my_bookings.default',
+            'scb_booking_status.default',
+            'shortcode.default'
+        ];
+        widgetHooks.forEach(hook => {
+            window.elementorFrontend.hooks.addAction('frontend/element_ready/' + hook, ($scope) => {
+                scbBoot($scope && $scope[0] ? $scope[0] : document);
+            });
+        });
+    }
+
+    $(window).on('elementor/frontend/init', registerElementorHooks);
+    if (typeof window.elementorFrontend !== 'undefined' && window.elementorFrontend.hooks) {
+        registerElementorHooks();
+    }
+
+    // Fallback observer for dynamic DOM injections (e.g. Elementor AJAX widget refresh).
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                for (const node of m.addedNodes) {
+                    if (node.nodeType !== 1) continue;
+                    if (node.classList?.contains('scb-frontend') || node.querySelector?.('.scb-frontend:not([data-scb-init="1"])')) {
+                        scbBoot(node);
+                    }
+                }
+            }
+        });
+        if (document.body) {
+            observer.observe(document.body, { childList: true, subtree: true });
+        } else {
+            document.addEventListener('DOMContentLoaded', () => {
+                if (document.body) {
+                    observer.observe(document.body, { childList: true, subtree: true });
+                }
+            });
+        }
     }
 
 })(jQuery);

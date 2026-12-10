@@ -88,16 +88,94 @@ class Assets {
     }
 
     /**
-     * Enqueue frontend assets only on pages with SCB shortcodes.
+     * Register & conditionally enqueue frontend assets.
      */
     public function enqueue_frontend(): void {
         global $post;
 
+        // Always register styles & scripts so Elementor widgets can declare them via get_style_depends / get_script_depends.
+        wp_register_style(
+            'scb-google-fonts',
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap',
+            [],
+            null
+        );
+
+        $fe_css_file = SCB_PLUGIN_DIR . 'assets/frontend/css/frontend.css';
+        $fe_js_file  = SCB_PLUGIN_DIR . 'assets/frontend/js/frontend.js';
+        $fe_css_ver  = file_exists( $fe_css_file ) ? SCB_VERSION . '.' . filemtime( $fe_css_file ) : SCB_VERSION;
+        $fe_js_ver   = file_exists( $fe_js_file )  ? SCB_VERSION . '.' . filemtime( $fe_js_file )  : SCB_VERSION;
+
+        wp_register_style(
+            'scb-frontend',
+            SCB_PLUGIN_URL . 'assets/frontend/css/frontend.css',
+            [ 'scb-google-fonts' ],
+            $fe_css_ver
+        );
+
+        wp_register_script(
+            'scb-frontend',
+            SCB_PLUGIN_URL . 'assets/frontend/js/frontend.js',
+            [ 'jquery' ],
+            $fe_js_ver,
+            true
+        );
+
+        $current_user   = wp_get_current_user();
+        $is_logged_in   = is_user_logged_in();
+        $my_account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
+        $current_url    = wp_unslash( $_SERVER['REQUEST_URI'] ?? home_url() );
+
+        wp_localize_script(
+            'scb-frontend',
+            'scbFrontend',
+            [
+                'ajaxUrl'           => admin_url( 'admin-ajax.php' ),
+                'restUrl'           => set_url_scheme( rest_url( 'scb/v1/' ) ),
+                'nonce'             => wp_create_nonce( 'scb_frontend_nonce' ),
+                'restNonce'         => wp_create_nonce( 'wp_rest' ),
+                'pluginUrl'         => set_url_scheme( SCB_PLUGIN_URL ),
+                'isLoggedIn'        => $is_logged_in,
+                'loginUrl'          => add_query_arg( 'redirect_to', urlencode( $current_url ), $my_account_url ),
+                'registerUrl'       => add_query_arg( 'redirect_to', urlencode( $current_url ), $my_account_url ),
+                'currentUser'       => $is_logged_in ? [
+                    'id'    => $current_user->ID,
+                    'name'  => trim( $current_user->first_name . ' ' . $current_user->last_name ) ?: $current_user->display_name,
+                    'email' => $current_user->user_email,
+                    'phone' => get_user_meta( $current_user->ID, 'billing_phone', true ),
+                ] : null,
+                'privatePrice'      => floatval( \SquashClubBooking\Core\Settings::get( 'lesson_price_private', 80.00 ) ),
+                'semiPrivatePrice'  => floatval( \SquashClubBooking\Core\Settings::get( 'lesson_price_semi_private', 40.00 ) ),
+                'clinicPriceJunior' => floatval( \SquashClubBooking\Core\Settings::get( 'clinic_price_junior', 25.00 ) ),
+                'clinicPriceAdult'  => floatval( \SquashClubBooking\Core\Settings::get( 'clinic_price_adult', 30.00 ) ),
+                'clinicCategories'  => \SquashClubBooking\Core\Settings::get_clinic_categories(),
+                'strings'           => $this->get_frontend_js_strings(),
+            ]
+        );
+
         $should_enqueue = false;
 
-        // Check if current page contains an SCB shortcode.
-        if ( is_a( $post, 'WP_Post' ) && $this->page_has_scb_shortcode( $post->post_content ) ) {
+        // Check if current page contains an SCB shortcode in post_content or Elementor data.
+        if ( is_a( $post, 'WP_Post' ) ) {
+            if ( $this->page_has_scb_shortcode( $post->post_content ) ) {
+                $should_enqueue = true;
+            } else {
+                $elementor_data = get_post_meta( $post->ID, '_elementor_data', true );
+                if ( is_string( $elementor_data ) && ( strpos( $elementor_data, 'scb_' ) !== false || strpos( $elementor_data, 'scb-' ) !== false ) ) {
+                    $should_enqueue = true;
+                }
+            }
+        }
+
+        // Always enqueue in Elementor editor / preview mode so live drag-and-drop works immediately.
+        if ( isset( $_GET['elementor-preview'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
             $should_enqueue = true;
+        }
+        if ( class_exists( '\Elementor\Plugin' ) ) {
+            $el = \Elementor\Plugin::$instance;
+            if ( ( isset( $el->preview ) && $el->preview->is_preview_mode() ) || ( isset( $el->editor ) && $el->editor->is_edit_mode() ) ) {
+                $should_enqueue = true;
+            }
         }
 
         // Check if on WooCommerce My Account page by post ID.
@@ -125,67 +203,8 @@ class Assets {
             return;
         }
 
-        // Fonts: Outfit (Headings) & Inter (Body/Buttons) from Google Fonts matching learnsquash.wpelitee.com theme.
-        wp_enqueue_style(
-            'scb-google-fonts',
-            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap',
-            [],
-            null
-        );
-
-        $fe_css_file = SCB_PLUGIN_DIR . 'assets/frontend/css/frontend.css';
-        $fe_js_file  = SCB_PLUGIN_DIR . 'assets/frontend/js/frontend.js';
-        $fe_css_ver  = file_exists( $fe_css_file ) ? SCB_VERSION . '.' . filemtime( $fe_css_file ) : SCB_VERSION;
-        $fe_js_ver   = file_exists( $fe_js_file )  ? SCB_VERSION . '.' . filemtime( $fe_js_file )  : SCB_VERSION;
-
-        // Frontend CSS.
-        wp_enqueue_style(
-            'scb-frontend',
-            SCB_PLUGIN_URL . 'assets/frontend/css/frontend.css',
-            [ 'scb-google-fonts' ],
-            $fe_css_ver
-        );
-
-        // Frontend JS.
-        wp_enqueue_script(
-            'scb-frontend',
-            SCB_PLUGIN_URL . 'assets/frontend/js/frontend.js',
-            [ 'jquery' ],
-            $fe_js_ver,
-            true
-        );
-
-        $current_user   = wp_get_current_user();
-        $is_logged_in   = is_user_logged_in();
-        $my_account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
-        $current_url    = wp_unslash( $_SERVER['REQUEST_URI'] ?? home_url() );
-
-        wp_localize_script(
-            'scb-frontend',
-            'scbFrontend',
-            [
-                'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-                'restUrl'     => set_url_scheme( rest_url( 'scb/v1/' ) ),
-                'nonce'       => wp_create_nonce( 'scb_frontend_nonce' ),
-                'restNonce'   => wp_create_nonce( 'wp_rest' ),
-                'pluginUrl'     => set_url_scheme( SCB_PLUGIN_URL ),
-                'isLoggedIn'  => $is_logged_in,
-                'loginUrl'    => add_query_arg( 'redirect_to', urlencode( $current_url ), $my_account_url ),
-                'registerUrl' => add_query_arg( 'redirect_to', urlencode( $current_url ), $my_account_url ),
-                'currentUser' => $is_logged_in ? [
-                    'id'    => $current_user->ID,
-                    'name'  => trim( $current_user->first_name . ' ' . $current_user->last_name ) ?: $current_user->display_name,
-                    'email' => $current_user->user_email,
-                    'phone' => get_user_meta( $current_user->ID, 'billing_phone', true ),
-                ] : null,
-                'privatePrice'      => floatval( \SquashClubBooking\Core\Settings::get( 'lesson_price_private', 80.00 ) ),
-                'semiPrivatePrice'  => floatval( \SquashClubBooking\Core\Settings::get( 'lesson_price_semi_private', 40.00 ) ),
-                'clinicPriceJunior' => floatval( \SquashClubBooking\Core\Settings::get( 'clinic_price_junior', 25.00 ) ),
-                'clinicPriceAdult'  => floatval( \SquashClubBooking\Core\Settings::get( 'clinic_price_adult', 30.00 ) ),
-                'clinicCategories'  => \SquashClubBooking\Core\Settings::get_clinic_categories(),
-                'strings'     => $this->get_frontend_js_strings(),
-            ]
-        );
+        wp_enqueue_style( 'scb-frontend' );
+        wp_enqueue_script( 'scb-frontend' );
     }
 
     /**

@@ -101,6 +101,7 @@ class Plugin {
             'notifications' => \SquashClubBooking\Modules\Notifications\NotificationModule::class,
             'waitlist'     => \SquashClubBooking\Modules\Waitlist\WaitlistModule::class,
             'frontend'     => \SquashClubBooking\Core\Frontend::class,
+            'elementor'    => \SquashClubBooking\Integrations\Elementor\ElementorModule::class,
         ];
 
         foreach ( $modules as $key => $class ) {
