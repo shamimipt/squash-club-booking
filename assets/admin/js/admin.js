@@ -27,6 +27,7 @@ const SCB = (function ($) {
         strings: _admin.strings || {},
         defaultPrivatePrice: _admin.defaultPrivatePrice || 80,
         defaultSemiPrivatePrice: _admin.defaultSemiPrivatePrice || 40,
+        lessonDuration: _admin.lessonDuration || 45,
         clinicPriceJunior: _admin.clinicPriceJunior || 25,
         clinicPriceAdult: _admin.clinicPriceAdult || 30,
         clinicCategories: Array.isArray(_admin.clinicCategories) && _admin.clinicCategories.length ? _admin.clinicCategories : [
@@ -1211,7 +1212,7 @@ const SCB = (function ($) {
                         <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;flex-shrink:0;">${Utils.escHtml(initial)}</span>
                         <div>
                             <div style="font-weight:600;font-size:13px;line-height:1.2;">${Utils.escHtml(coachName)}</div>
-                            ${b.coach_hourly_rate ? `<div style="font-size:11px;color:var(--scb-text-muted);">${Utils.formatCurrency(b.coach_hourly_rate)}/hr</div>` : ''}
+                            ${b.coach_hourly_rate ? `<div style="font-size:11px;color:var(--scb-text-muted);">${Utils.formatCurrency(b.coach_hourly_rate)}/${CONFIG.lessonDuration} min</div>` : ''}
                         </div>
                     </div>
                 `;
@@ -1395,7 +1396,7 @@ const SCB = (function ($) {
                         <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;flex-shrink:0;">${Utils.escHtml(initial)}</span>
                         <div>
                             <div style="font-weight:600;font-size:13px;line-height:1.2;">${Utils.escHtml(coachName)}</div>
-                            ${b.coach_hourly_rate ? `<div style="font-size:11px;color:var(--scb-text-muted);">${Utils.formatCurrency(b.coach_hourly_rate)}/hr</div>` : ''}
+                            ${b.coach_hourly_rate ? `<div style="font-size:11px;color:var(--scb-text-muted);">${Utils.formatCurrency(b.coach_hourly_rate)}/${CONFIG.lessonDuration} min</div>` : ''}
                         </div>
                     </div>
                 `;
@@ -1752,7 +1753,7 @@ const SCB = (function ($) {
                                             : defaultSemi;
                                         const isSel = (currentSvc !== 'clinic' && defaultSlotOrCoachId && defaultSlotOrCoachId == c.id);
                                         return `<option value="${c.id}" data-priv-rate="${privRate}" data-semi-rate="${semiRate}" ${isSel ? 'selected' : ''}>
-                                            Coach: ${Utils.escHtml(c.first_name + ' ' + (c.last_name || ''))} (Rate: $${privRate}/hr private, $${semiRate}/hr semi)
+                                            Coach: ${Utils.escHtml(c.first_name + ' ' + (c.last_name || ''))} (Rate: $${privRate}/${CONFIG.lessonDuration} min private, $${semiRate}/${CONFIG.lessonDuration} min semi)
                                         </option>`;
                                     }).join('')}
                                 </select>
@@ -3093,8 +3094,8 @@ const SCB = (function ($) {
                                             </td>
                                             <td>${Utils.escHtml(c.email || '—')}</td>
                                             <td>
-                                                <div style="font-size:12px;"><strong>Priv:</strong> ${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? `<strong>${Utils.formatCurrency(c.hourly_rate)}/hr</strong> <span class="scb-badge scb-badge--info" style="font-size:9px;padding:1px 4px;">Custom</span>` : `<span style="color:var(--scb-text-muted);">${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/hr</span>`}</div>
-                                                <div style="font-size:12px;margin-top:3px;"><strong>Semi:</strong> ${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? `<strong>${Utils.formatCurrency(c.semi_private_rate)}/hr</strong> <span class="scb-badge scb-badge--info" style="font-size:9px;padding:1px 4px;">Custom</span>` : `<span style="color:var(--scb-text-muted);">${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/hr</span>`}</div>
+                                                <div style="font-size:12px;"><strong>Priv:</strong> ${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? `<strong>${Utils.formatCurrency(c.hourly_rate)}/${CONFIG.lessonDuration} min</strong> <span class="scb-badge scb-badge--info" style="font-size:9px;padding:1px 4px;">Custom</span>` : `<span style="color:var(--scb-text-muted);">${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/${CONFIG.lessonDuration} min</span>`}</div>
+                                                <div style="font-size:12px;margin-top:3px;"><strong>Semi:</strong> ${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? `<strong>${Utils.formatCurrency(c.semi_private_rate)}/${CONFIG.lessonDuration} min</strong> <span class="scb-badge scb-badge--info" style="font-size:9px;padding:1px 4px;">Custom</span>` : `<span style="color:var(--scb-text-muted);">${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/${CONFIG.lessonDuration} min</span>`}</div>
                                             </td>
                                             <td><span class="scb-badge scb-badge--info">${c.total_bookings_count || 0} lessons</span></td>
                                             <td>${Utils.statusBadge(c.status, 'coach')}</td>
@@ -3134,8 +3135,8 @@ const SCB = (function ($) {
                                             </div>
                                         </div>
                                         <p style="font-size:13px;color:var(--scb-text);line-height:1.5;margin-bottom:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${Utils.escHtml(c.bio || 'No bio provided.')}</p>
-                                        <div style="font-size:12px;color:var(--scb-text-muted);margin-bottom:3px;"><strong>Private:</strong> ${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? `${Utils.formatCurrency(c.hourly_rate)}/hr (Custom)` : `${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/hr (Default)`}</div>
-                                        <div style="font-size:12px;color:var(--scb-text-muted);margin-bottom:6px;"><strong>Semi-Private:</strong> ${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? `${Utils.formatCurrency(c.semi_private_rate)}/hr (Custom)` : `${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/hr (Default)`}</div>
+                                        <div style="font-size:12px;color:var(--scb-text-muted);margin-bottom:3px;"><strong>Private:</strong> ${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? `${Utils.formatCurrency(c.hourly_rate)}/${CONFIG.lessonDuration} min (Custom)` : `${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/${CONFIG.lessonDuration} min (Default)`}</div>
+                                        <div style="font-size:12px;color:var(--scb-text-muted);margin-bottom:6px;"><strong>Semi-Private:</strong> ${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? `${Utils.formatCurrency(c.semi_private_rate)}/${CONFIG.lessonDuration} min (Custom)` : `${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/${CONFIG.lessonDuration} min (Default)`}</div>
                                         <div style="font-size:12px;color:var(--scb-text-muted);"><strong>Lessons:</strong> ${c.total_bookings_count || 0} completed</div>
                                     </div>
                                     <div class="scb-card__footer" style="display:flex;gap:8px;border-top:1px solid var(--scb-border);padding:12px 16px;background:var(--scb-surface-subtle);">
@@ -3258,12 +3259,12 @@ const SCB = (function ($) {
                     })}
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                         <div class="scb-form-group">
-                            <label class="scb-form-label">Private Rate ($/hr)</label>
-                            <input type="number" step="0.5" min="0" class="scb-input" id="scb-c-rate" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/hr">
+                            <label class="scb-form-label">Private Rate ($/${CONFIG.lessonDuration} min)</label>
+                            <input type="number" step="0.5" min="0" class="scb-input" id="scb-c-rate" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/${CONFIG.lessonDuration} min">
                         </div>
                         <div class="scb-form-group">
-                            <label class="scb-form-label">Semi-Private Rate ($/hr)</label>
-                            <input type="number" step="0.5" min="0" class="scb-input" id="scb-c-semi-rate" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/hr">
+                            <label class="scb-form-label">Semi-Private Rate ($/${CONFIG.lessonDuration} min)</label>
+                            <input type="number" step="0.5" min="0" class="scb-input" id="scb-c-semi-rate" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/${CONFIG.lessonDuration} min">
                         </div>
                     </div>
                     <div style="font-size:12px;color:var(--scb-text-muted);margin:-8px 0 12px;">Leave blank to use club default rates (${Utils.formatCurrency(CONFIG.defaultPrivatePrice)} / ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}).</div>
@@ -3360,12 +3361,12 @@ const SCB = (function ($) {
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                             <div class="scb-form-group">
-                                <label class="scb-form-label">Private Rate ($/hr)</label>
-                                <input type="number" step="0.5" min="0" class="scb-input" id="scb-ec-rate" value="${c.hourly_rate ? parseFloat(c.hourly_rate) : ''}" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/hr">
+                                <label class="scb-form-label">Private Rate ($/${CONFIG.lessonDuration} min)</label>
+                                <input type="number" step="0.5" min="0" class="scb-input" id="scb-ec-rate" value="${c.hourly_rate ? parseFloat(c.hourly_rate) : ''}" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultPrivatePrice)}/${CONFIG.lessonDuration} min">
                             </div>
                             <div class="scb-form-group">
-                                <label class="scb-form-label">Semi-Private Rate ($/hr)</label>
-                                <input type="number" step="0.5" min="0" class="scb-input" id="scb-ec-semi-rate" value="${c.semi_private_rate ? parseFloat(c.semi_private_rate) : ''}" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/hr">
+                                <label class="scb-form-label">Semi-Private Rate ($/${CONFIG.lessonDuration} min)</label>
+                                <input type="number" step="0.5" min="0" class="scb-input" id="scb-ec-semi-rate" value="${c.semi_private_rate ? parseFloat(c.semi_private_rate) : ''}" placeholder="Default: ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}/${CONFIG.lessonDuration} min">
                             </div>
                         </div>
                         <div style="font-size:12px;color:var(--scb-text-muted);margin:-8px 0 12px;">Set specific custom rates, or leave blank to use club default rates (${Utils.formatCurrency(CONFIG.defaultPrivatePrice)} / ${Utils.formatCurrency(CONFIG.defaultSemiPrivatePrice)}).</div>
@@ -5227,7 +5228,7 @@ const SCB = (function ($) {
                             </div>
                             <div class="scb-form-group">
                                 <label class="scb-form-label">Lesson Duration (Minutes)</label>
-                                <input type="number" class="scb-input" id="scb-set-les-dur" value="${s.lesson_duration_default || 60}">
+                                <input type="number" class="scb-input" id="scb-set-les-dur" value="${s.lesson_duration_default || 45}">
                             </div>
 
                             <h3 style="margin-top:24px;font-size:15px;color:var(--scb-primary);border-bottom:1px solid var(--scb-border);padding-bottom:8px;">Notifications</h3>

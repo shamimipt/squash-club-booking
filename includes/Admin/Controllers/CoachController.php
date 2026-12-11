@@ -471,7 +471,7 @@ class CoachController {
             $date
         ) );
 
-        $duration_mins = absint( Settings::get( 'lesson_duration', 60 ) );
+        $duration_mins = absint( Settings::get( 'lesson_duration', 45 ) );
         $slots = [];
 
         foreach ( $blocks as $block ) {

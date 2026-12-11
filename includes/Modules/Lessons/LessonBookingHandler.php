@@ -85,7 +85,7 @@ class LessonBookingHandler {
 
         // Format times.
         $start_time = date( 'H:i:00', strtotime( $start_time_raw ) );
-        $duration   = absint( Settings::get( 'lesson_duration', 60 ) ); // in minutes
+        $duration   = absint( Settings::get( 'lesson_duration', 45 ) ); // in minutes
         $end_time   = date( 'H:i:00', strtotime( "+{$duration} minutes", strtotime( $start_time ) ) );
 
         $wpdb->query( 'START TRANSACTION' );

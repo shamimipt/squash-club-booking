@@ -18,6 +18,7 @@
         registerUrl: (typeof scbFrontend !== 'undefined' && scbFrontend.registerUrl) ? scbFrontend.registerUrl : '/my-account/',
         privatePrice: (typeof scbFrontend !== 'undefined' && scbFrontend.privatePrice) ? scbFrontend.privatePrice : 80,
         semiPrivatePrice: (typeof scbFrontend !== 'undefined' && scbFrontend.semiPrivatePrice) ? scbFrontend.semiPrivatePrice : 40,
+        lessonDuration: (typeof scbFrontend !== 'undefined' && scbFrontend.lessonDuration) ? parseInt(scbFrontend.lessonDuration, 10) : 45,
         clinicPriceJunior: (typeof scbFrontend !== 'undefined' && scbFrontend.clinicPriceJunior) ? scbFrontend.clinicPriceJunior : 25,
         clinicPriceAdult: (typeof scbFrontend !== 'undefined' && scbFrontend.clinicPriceAdult) ? scbFrontend.clinicPriceAdult : 30,
         clinicCategories: (typeof scbFrontend !== 'undefined' && Array.isArray(scbFrontend.clinicCategories)) ? scbFrontend.clinicCategories : [],
@@ -531,7 +532,7 @@
                                     <span class="scb-coach-card__badge">Coach</span>
                                     <div class="scb-coach-card__name">${Utils.escHtml(c.first_name)} ${Utils.escHtml(c.last_name)}</div>
                                     ${c.bio ? `<div class="scb-coach-card__bio">${Utils.escHtml(c.bio)}</div>` : ''}
-                                    <div class="scb-coach-card__rate">1-on-1: $${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? parseFloat(c.hourly_rate) : CONFIG.privatePrice}/hr · Semi: $${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? parseFloat(c.semi_private_rate) : CONFIG.semiPrivatePrice}/hr</div>
+                                    <div class="scb-coach-card__rate">1-on-1: $${(c.hourly_rate && parseFloat(c.hourly_rate) > 0) ? parseFloat(c.hourly_rate) : CONFIG.privatePrice}/${CONFIG.lessonDuration} min · Semi: $${(c.semi_private_rate && parseFloat(c.semi_private_rate) > 0) ? parseFloat(c.semi_private_rate) : CONFIG.semiPrivatePrice}/${CONFIG.lessonDuration} min</div>
                                 </div>
                             </div>
                         `).join('')}
@@ -545,8 +546,8 @@
                         <div>
                             <label class="scb-fe-label">Lesson Format</label>
                             <select class="scb-fe-select" id="scb-lesson-type-select">
-                                <option value="private" selected>Private Lesson (1-on-1) — $${CONFIG.privatePrice}/hr</option>
-                                <option value="semi_private">Semi-Private Lesson (2-on-1) — $${CONFIG.semiPrivatePrice}/hr</option>
+                                <option value="private" selected>Private Lesson (1-on-1) — $${CONFIG.privatePrice}/${CONFIG.lessonDuration} min</option>
+                                <option value="semi_private">Semi-Private Lesson (2-on-1) — $${CONFIG.semiPrivatePrice}/${CONFIG.lessonDuration} min</option>
                             </select>
                         </div>
                         <div>
@@ -655,8 +656,8 @@
                     : CONFIG.semiPrivatePrice);
 
             select.innerHTML = `
-                <option value="private" ${this.selectedType === 'private' ? 'selected' : ''}>Private Lesson (1-on-1) — $${privRate}/hr</option>
-                <option value="semi_private" ${this.selectedType === 'semi_private' ? 'selected' : ''}>Semi-Private Lesson (2-on-1) — $${semiRate}/hr</option>
+                <option value="private" ${this.selectedType === 'private' ? 'selected' : ''}>Private Lesson (1-on-1) — $${privRate}/${CONFIG.lessonDuration} min</option>
+                <option value="semi_private" ${this.selectedType === 'semi_private' ? 'selected' : ''}>Semi-Private Lesson (2-on-1) — $${semiRate}/${CONFIG.lessonDuration} min</option>
             `;
         },
 

@@ -67,7 +67,7 @@ class Settings {
             'lesson_enabled'               => true,
             'lesson_private_capacity'      => 1,
             'lesson_semi_private_capacity' => 4,
-            'lesson_duration_default'      => 60,   // Minutes.
+            'lesson_duration_default'      => 45,   // Minutes.
             'lesson_price_private'         => 80.00,
             'lesson_price_semi_private'    => 40.00,
             'lesson_booking_buffer'        => 24,   // Hours notice required.
