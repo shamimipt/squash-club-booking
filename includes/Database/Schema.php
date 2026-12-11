@@ -16,6 +16,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Schema {
 
     /**
+     * Run schema changes when the stored database version is older.
+     */
+    public static function maybe_upgrade(): void {
+        $stored_version = get_option( 'scb_db_version', '0' );
+        if ( version_compare( (string) $stored_version, SCB_DB_VERSION, '<' ) ) {
+            self::install();
+        }
+    }
+
+    /**
      * Install or upgrade all plugin tables.
      */
     public static function install(): void {
@@ -38,6 +48,13 @@ class Schema {
         }
         if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->prefix}scb_coaches LIKE 'semi_private_rate'" ) ) {
             $wpdb->query( "ALTER TABLE {$wpdb->prefix}scb_coaches ADD COLUMN semi_private_rate DECIMAL(10,2) DEFAULT NULL AFTER hourly_rate" );
+        }
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->prefix}scb_coaches LIKE 'is_pinned'" ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}scb_coaches ADD COLUMN is_pinned TINYINT(1) NOT NULL DEFAULT 0 AFTER status" );
+        }
+        if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$wpdb->prefix}scb_coaches LIKE 'pinned_at'" ) ) {
+            $wpdb->query( "ALTER TABLE {$wpdb->prefix}scb_coaches ADD COLUMN pinned_at DATETIME DEFAULT NULL AFTER is_pinned" );
+            $wpdb->query( "UPDATE {$wpdb->prefix}scb_coaches SET pinned_at = CURRENT_TIMESTAMP WHERE is_pinned = 1 AND pinned_at IS NULL" );
         }
 
         // Add camp registration extended columns if missing
@@ -103,12 +120,15 @@ class Schema {
                 hourly_rate   DECIMAL(10,2)                DEFAULT NULL,
                 semi_private_rate DECIMAL(10,2)            DEFAULT NULL,
                 status        ENUM('active','inactive','on_leave') NOT NULL DEFAULT 'active',
+                is_pinned     TINYINT(1)          NOT NULL DEFAULT 0,
+                pinned_at     DATETIME                     DEFAULT NULL,
                 display_order SMALLINT            NOT NULL DEFAULT 0,
                 created_at    DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at    DATETIME            NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 PRIMARY KEY  (id),
                 UNIQUE KEY   uq_slug (slug),
-                KEY          idx_status (status)
+                KEY          idx_status (status),
+                KEY          idx_pinned (is_pinned, pinned_at)
             ) {$charset_collate};",
 
             // ── Coach availability (weekly recurring blocks) ────────────────────

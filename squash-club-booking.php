@@ -25,7 +25,7 @@ define( 'SCB_PLUGIN_FILE',  __FILE__ );
 define( 'SCB_PLUGIN_DIR',   plugin_dir_path( __FILE__ ) );
 define( 'SCB_PLUGIN_URL',   plugin_dir_url( __FILE__ ) );
 define( 'SCB_PLUGIN_SLUG',  'squash-club-booking' );
-define( 'SCB_DB_VERSION',   '1.0.0' );
+define( 'SCB_DB_VERSION',   '1.0.2' );
 define( 'SCB_MIN_PHP',      '7.4' );
 define( 'SCB_MIN_WP',       '6.0' );
 

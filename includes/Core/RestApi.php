@@ -409,10 +409,10 @@ class RestApi {
         global $wpdb;
 
         $coaches = $wpdb->get_results(
-            "SELECT id, first_name, last_name, slug, photo_url, bio, specialties, lesson_types, hourly_rate, semi_private_rate
+            "SELECT id, first_name, last_name, slug, photo_url, bio, specialties, lesson_types, hourly_rate, semi_private_rate, is_pinned
              FROM {$wpdb->prefix}scb_coaches
              WHERE status = 'active'
-             ORDER BY display_order ASC, last_name ASC",
+             ORDER BY is_pinned DESC, pinned_at ASC, display_order ASC, last_name ASC",
             ARRAY_A
         );
 

@@ -37,6 +37,7 @@ class Plugin {
      * Run after 'plugins_loaded'. Boot every sub-system in order.
      */
     public function init(): void {
+        \SquashClubBooking\Database\Schema::maybe_upgrade();
         $this->load_textdomain();
         $this->check_dependencies();
         $this->boot_modules();

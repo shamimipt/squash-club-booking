@@ -3102,6 +3102,7 @@ const SCB = (function ($) {
                                             <td><span class="scb-badge scb-badge--muted">#${c.display_order || 0}</span></td>
                                             <td>
                                                 <div class="scb-table__actions">
+                                                    <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-pin-btn" data-id="${c.id}" data-pinned="${c.is_pinned == 1 ? '1' : '0'}">${c.is_pinned == 1 ? 'Unpin' : 'Pin'}</button>
                                                     <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-avail-btn" data-id="${c.id}" data-name="${Utils.escHtml(c.first_name + ' ' + c.last_name)}">Schedule</button>
                                                     <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-edit-btn" data-id="${c.id}">Edit</button>
                                                     <button class="scb-btn scb-btn--sm scb-btn--danger scb-coach-del-btn" data-id="${c.id}" data-name="${Utils.escHtml(c.first_name)}">Delete</button>
@@ -3140,6 +3141,7 @@ const SCB = (function ($) {
                                         <div style="font-size:12px;color:var(--scb-text-muted);"><strong>Lessons:</strong> ${c.total_bookings_count || 0} completed</div>
                                     </div>
                                     <div class="scb-card__footer" style="display:flex;gap:8px;border-top:1px solid var(--scb-border);padding:12px 16px;background:var(--scb-surface-subtle);">
+                                        <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-pin-btn" data-id="${c.id}" data-pinned="${c.is_pinned == 1 ? '1' : '0'}">${c.is_pinned == 1 ? 'Unpin' : 'Pin'}</button>
                                         <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-avail-btn" data-id="${c.id}" data-name="${Utils.escHtml(c.first_name + ' ' + c.last_name)}">Schedule</button>
                                         <button class="scb-btn scb-btn--sm scb-btn--secondary scb-coach-edit-btn" data-id="${c.id}">Edit</button>
                                         <button class="scb-btn scb-btn--sm scb-btn--danger scb-coach-del-btn" data-id="${c.id}" data-name="${Utils.escHtml(c.first_name)}">Delete</button>
@@ -3156,6 +3158,21 @@ const SCB = (function ($) {
 
                 container.querySelectorAll('.scb-coach-avail-btn').forEach(btn => {
                     btn.addEventListener('click', () => this.openAvailabilityModal(btn.dataset.id, btn.dataset.name));
+                });
+
+                container.querySelectorAll('.scb-coach-pin-btn').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        const isPinned = btn.dataset.pinned === '1';
+                        try {
+                            const res = await Api.post(`coaches/${btn.dataset.id}`, {
+                                is_pinned: !isPinned,
+                            });
+                            Toast.success(res?.message || (isPinned ? 'Coach unpinned.' : 'Coach pinned to the front.'));
+                            this.loadCoaches();
+                        } catch (err) {
+                            Toast.error('Could not update coach pin', err.message);
+                        }
+                    });
                 });
 
                 container.querySelectorAll('.scb-coach-del-btn').forEach(btn => {
@@ -3439,19 +3456,39 @@ const SCB = (function ($) {
         async openAvailabilityModal(id, name) {
             try {
                 const res = await Api.get(`coaches/${id}/availability`);
-                const blocks = res.data?.items || [];
+                const savedBlocks = (res.data?.items || []).filter(b => parseInt(b.day_of_week, 10) === 6);
+                const uniqueSavedTimes = new Set();
+                const deduplicatedBlocks = savedBlocks.filter(b => {
+                    const time = (b.start_time || '').substring(0, 5);
+                    if (!time || uniqueSavedTimes.has(time)) return false;
+                    uniqueSavedTimes.add(time);
+                    return true;
+                });
+                const initialBlocks = deduplicatedBlocks.length ? deduplicatedBlocks : [
+                    { start_time: '09:00', end_time: '17:00', lesson_type: 'both' }
+                ];
+                const initialType = initialBlocks[0]?.lesson_type || 'both';
+
+                const timeRowHtml = (block, index) => `
+                    <div class="scb-av-time-row" style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+                        <input type="time" class="scb-input scb-av-time" value="${Utils.escHtml((block.start_time !== undefined ? block.start_time : '09:00').substring(0, 5))}">
+                        <span class="scb-av-time-label" style="min-width:58px;color:var(--scb-text-muted);font-size:12px;font-weight:600;">${Utils.escHtml((block.start_time !== undefined ? block.start_time : '09:00').substring(0, 5))}</span>
+                        <button type="button" class="scb-btn scb-btn--sm scb-btn--danger scb-remove-av-time" aria-label="Remove available time" title="Remove available time" ${initialBlocks.length === 1 && index === 0 ? 'disabled' : ''}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px;" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M8 6V4h8v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                        </button>
+                    </div>
+                `;
 
                 Modal.open({
                     title: `Weekly Lesson Schedule — ${name}`,
                     content: `
-                        <p style="margin-bottom:14px;color:var(--scb-text-muted);font-size:13px;">Configure working hours when this coach is available for private/semi-private lessons.</p>
+                        <p style="margin-bottom:14px;color:var(--scb-text-muted);font-size:13px;">Add the exact start times when this coach is available for private/semi-private lessons.</p>
                         <div class="scb-form-group">
-                            <label class="scb-form-label">Saturday Working Hours</label>
-                            <div style="display:flex;gap:12px;align-items:center;">
-                                <input type="time" class="scb-input" id="scb-av-start" value="09:00">
-                                <span>to</span>
-                                <input type="time" class="scb-input" id="scb-av-end" value="17:00">
+                            <label class="scb-form-label">Available Times</label>
+                            <div id="scb-av-times">
+                                ${initialBlocks.map(timeRowHtml).join('')}
                             </div>
+                            <button type="button" class="scb-btn scb-btn--sm scb-btn--secondary" id="scb-add-av-time">+ Add Another Time</button>
                         </div>
                         <div class="scb-form-group">
                             <label class="scb-form-label">Lesson Types Permitted</label>
@@ -3463,22 +3500,84 @@ const SCB = (function ($) {
                         </div>
                     `,
                     footer: `
-                        <button class="scb-btn scb-btn--secondary" onclick="document.getElementById('scb-modal-overlay').classList.remove('is-open')">Cancel</button>
+                        <button class="scb-btn scb-btn--secondary" data-modal-close>Cancel</button>
                         <button class="scb-btn scb-btn--primary" id="scb-save-avail-btn">Save Schedule</button>
                     `
                 });
 
+                const timesContainer = document.getElementById('scb-av-times');
+                document.getElementById('scb-av-type').value = initialType;
+
+                const bindTimeButtons = () => {
+                    const rows = timesContainer.querySelectorAll('.scb-av-time-row');
+                    rows.forEach(row => {
+                        const timeInput = row.querySelector('.scb-av-time');
+                        const timeLabel = row.querySelector('.scb-av-time-label');
+                        const removeBtn = row.querySelector('.scb-remove-av-time');
+                        if (timeInput) {
+                            timeInput.onchange = () => {
+                                const value = timeInput.value;
+                                if (timeLabel) timeLabel.textContent = value || '—';
+
+                                const duplicate = Array.from(timesContainer.querySelectorAll('.scb-av-time'))
+                                    .filter(input => input !== timeInput && input.value === value)
+                                    .length > 0;
+
+                                timeInput.setCustomValidity(duplicate ? 'This time already exists.' : '');
+                                if (duplicate) {
+                                    Toast.error('Duplicate time', 'Please add each available time only once.');
+                                    timeInput.reportValidity();
+                                }
+                            };
+                        }
+                        if (removeBtn) {
+                            removeBtn.disabled = rows.length === 1;
+                            removeBtn.onclick = () => {
+                                if (timesContainer.querySelectorAll('.scb-av-time-row').length > 1) {
+                                    row.remove();
+                                    bindTimeButtons();
+                                }
+                            };
+                        }
+                    });
+                };
+
+                bindTimeButtons();
+
+                document.getElementById('scb-add-av-time').addEventListener('click', () => {
+                    timesContainer.insertAdjacentHTML('beforeend', timeRowHtml({ start_time: '' }, timesContainer.children.length));
+                    bindTimeButtons();
+                });
+
                 document.getElementById('scb-save-avail-btn').addEventListener('click', async () => {
-                    const start = document.getElementById('scb-av-start').value;
-                    const end = document.getElementById('scb-av-end').value;
                     const type = document.getElementById('scb-av-type').value;
-                    Modal.close();
+                    const blocksToSave = [];
+                    const seenTimes = new Set();
+
+                    for (const row of timesContainer.querySelectorAll('.scb-av-time-row')) {
+                        const start = row.querySelector('.scb-av-time')?.value;
+                        if (!start) {
+                            Toast.error('Invalid time', 'Please select an available time.');
+                            return;
+                        }
+                        if (seenTimes.has(start)) {
+                            Toast.error('Duplicate time', 'Please add each available time only once.');
+                            return;
+                        }
+                        seenTimes.add(start);
+                        blocksToSave.push({
+                            day_of_week: 6,
+                            start_time: start,
+                            lesson_type: type,
+                            is_blocked: 0,
+                        });
+                    }
+
                     try {
                         await Api.post(`coaches/${id}/availability`, {
-                            blocks: [
-                                { day_of_week: 6, start_time: start, end_time: end, lesson_type: type, is_blocked: 0 }
-                            ]
+                            blocks: blocksToSave
                         });
+                        Modal.close();
                         Toast.success('Coach availability saved.');
                     } catch (err) {
                         Toast.error('Could not save availability', err.message);

@@ -247,6 +247,12 @@ class CoachController {
             $fields['display_order'] = absint( $params['display_order'] );
             $formats[] = '%d';
         }
+        if ( isset( $params['is_pinned'] ) ) {
+            $fields['is_pinned'] = ! empty( $params['is_pinned'] ) ? 1 : 0;
+            $formats[] = '%d';
+            $fields['pinned_at'] = $fields['is_pinned'] ? current_time( 'mysql' ) : null;
+            $formats[] = '%s';
+        }
         if ( array_key_exists( 'hourly_rate', $params ) ) {
             if ( $params['hourly_rate'] === '' || $params['hourly_rate'] === null ) {
                 $fields['hourly_rate'] = null;
@@ -364,41 +370,81 @@ class CoachController {
             $blocks = [];
         }
 
-        // Delete existing availability blocks.
-        $wpdb->delete( $wpdb->prefix . 'scb_coach_availability', [ 'coach_id' => $id ], [ '%d' ] );
-
-        $table = $wpdb->prefix . 'scb_coach_availability';
-        $today = current_time( 'Y-m-d' );
-
+        $validated_blocks = [];
+        $seen_times = [];
         foreach ( $blocks as $b ) {
+            if ( ! is_array( $b ) ) {
+                return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Invalid availability block.', 'squash-club-booking' ) ], 400 );
+            }
             $dow   = absint( $b['day_of_week'] ?? 6 );
             $start = sanitize_text_field( $b['start_time'] ?? '09:00' );
-            $end   = sanitize_text_field( $b['end_time'] ?? '17:00' );
             $type  = sanitize_key( $b['lesson_type'] ?? 'both' );
             $block = ! empty( $b['is_blocked'] ) ? 1 : 0;
             $notes = sanitize_text_field( $b['notes'] ?? '' );
 
-            $start_fmt = date( 'H:i:00', strtotime( $start ) );
-            $end_fmt   = date( 'H:i:00', strtotime( $end ) );
+            $start_ts = strtotime( $start );
+            $duration = absint( Settings::get( 'lesson_duration', 45 ) );
+            $end_ts   = $start_ts ? $start_ts + ( $duration * MINUTE_IN_SECONDS ) : false;
+            if ( $dow > 6 || ! $start_ts || ! $end_ts ) {
+                return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Please provide valid availability times.', 'squash-club-booking' ) ], 400 );
+            }
 
-            $wpdb->insert(
-                $table,
-                [
-                    'coach_id'       => $id,
-                    'effective_date' => $today,
-                    'day_of_week'    => $dow,
-                    'start_time'     => $start_fmt,
-                    'end_time'       => $end_fmt,
-                    'lesson_type'    => in_array( $type, [ 'private', 'semi_private', 'both' ], true ) ? $type : 'both',
-                    'is_blocked'     => $block,
-                    'notes'          => $notes,
-                    'created_at'     => current_time( 'mysql' ),
-                ],
-                [ '%d', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s' ]
-            );
+            $start_fmt = date( 'H:i:00', $start_ts );
+            if ( isset( $seen_times[ $start_fmt ] ) ) {
+                return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Each available time can be added only once.', 'squash-club-booking' ) ], 400 );
+            }
+            $seen_times[ $start_fmt ] = true;
+
+            $validated_blocks[] = [
+                'day_of_week' => $dow,
+                'start_time'  => $start_fmt,
+                'end_time'    => date( 'H:i:00', $end_ts ),
+                'lesson_type' => in_array( $type, [ 'private', 'semi_private', 'both' ], true ) ? $type : 'both',
+                'is_blocked'  => $block,
+                'notes'       => $notes,
+            ];
         }
 
-        AuditLog::log( 'coach_availability_updated', 'coach', $id, [], [ 'blocks_count' => count( $blocks ) ] );
+        $wpdb->query( 'START TRANSACTION' );
+
+        try {
+            $table = $wpdb->prefix . 'scb_coach_availability';
+            $today = current_time( 'Y-m-d' );
+
+            $deleted = $wpdb->delete( $table, [ 'coach_id' => $id ], [ '%d' ] );
+            if ( false === $deleted ) {
+                throw new \RuntimeException( 'Failed to replace availability blocks.' );
+            }
+
+            foreach ( $validated_blocks as $b ) {
+                $inserted = $wpdb->insert(
+                    $table,
+                    [
+                        'coach_id'       => $id,
+                        'effective_date' => $today,
+                        'day_of_week'    => $b['day_of_week'],
+                        'start_time'     => $b['start_time'],
+                        'end_time'       => $b['end_time'],
+                        'lesson_type'    => $b['lesson_type'],
+                        'is_blocked'     => $b['is_blocked'],
+                        'notes'          => $b['notes'],
+                        'created_at'     => current_time( 'mysql' ),
+                    ],
+                    [ '%d', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%s' ]
+                );
+
+                if ( false === $inserted ) {
+                    throw new \RuntimeException( 'Failed to insert availability block.' );
+                }
+            }
+
+            $wpdb->query( 'COMMIT' );
+        } catch ( \Throwable $e ) {
+            $wpdb->query( 'ROLLBACK' );
+            return new \WP_REST_Response( [ 'success' => false, 'message' => __( 'Could not save coach availability.', 'squash-club-booking' ) ], 500 );
+        }
+
+        AuditLog::log( 'coach_availability_updated', 'coach', $id, [], [ 'blocks_count' => count( $validated_blocks ) ] );
 
         return rest_ensure_response( [
             'success' => true,
@@ -439,7 +485,8 @@ class CoachController {
         // Fetch availability blocks for this day of week.
         $blocks = $wpdb->get_results( $wpdb->prepare(
             "SELECT * FROM {$wpdb->prefix}scb_coach_availability
-             WHERE coach_id = %d AND day_of_week = %d AND is_blocked = 0",
+             WHERE coach_id = %d AND day_of_week = %d AND is_blocked = 0
+             ORDER BY start_time ASC",
             $id,
             $dow
         ) );
@@ -473,34 +520,36 @@ class CoachController {
 
         $duration_mins = absint( Settings::get( 'lesson_duration', 45 ) );
         $slots = [];
+        $seen_times = [];
 
         foreach ( $blocks as $block ) {
             $start_ts = strtotime( $date . ' ' . $block->start_time );
-            $end_ts   = strtotime( $date . ' ' . $block->end_time );
-
-            $curr = $start_ts;
-            while ( ( $curr + ( $duration_mins * 60 ) ) <= $end_ts ) {
-                $slot_start_str = date( 'H:i:00', $curr );
-                $slot_end_str   = date( 'H:i:00', $curr + ( $duration_mins * 60 ) );
-                $slot_label     = date( 'g:i A', $curr );
-
-                // Check overlap with existing bookings.
-                $is_booked = false;
-                foreach ( $bookings as $b ) {
-                    if ( $slot_start_str < $b->lesson_end_time && $slot_end_str > $b->lesson_start_time ) {
-                        $is_booked = true;
-                        break;
-                    }
-                }
-
-                $slots[] = [
-                    'time'       => date( 'H:i', $curr ),
-                    'label'      => $slot_label,
-                    'available'  => ! $is_booked,
-                ];
-
-                $curr += ( $duration_mins * 60 );
+            if ( ! $start_ts ) {
+                continue;
             }
+
+            $slot_start_str = date( 'H:i:00', $start_ts );
+            $slot_end_str   = date( 'H:i:00', $start_ts + ( $duration_mins * 60 ) );
+            $time_key       = date( 'H:i', $start_ts );
+
+            if ( isset( $seen_times[ $time_key ] ) ) {
+                continue;
+            }
+            $seen_times[ $time_key ] = true;
+
+            $is_booked = false;
+            foreach ( $bookings as $b ) {
+                if ( $slot_start_str < $b->lesson_end_time && $slot_end_str > $b->lesson_start_time ) {
+                    $is_booked = true;
+                    break;
+                }
+            }
+
+            $slots[] = [
+                'time'      => $time_key,
+                'label'     => date( 'g:i A', $start_ts ),
+                'available' => ! $is_booked,
+            ];
         }
 
         return rest_ensure_response( [
