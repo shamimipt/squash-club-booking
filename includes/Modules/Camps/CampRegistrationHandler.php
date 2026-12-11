@@ -82,7 +82,7 @@ class CampRegistrationHandler {
 
         // Digital signature
         $signature_data = $request->get_param( 'signature_data' );
-        if ( is_string( $signature_data ) && str_starts_with( $signature_data, 'data:image/' ) ) {
+        if ( is_string( $signature_data ) && strpos( $signature_data, 'data:image/' ) === 0 ) {
             // Keep valid base64 data URI
             $signature_data = trim( $signature_data );
         } else {

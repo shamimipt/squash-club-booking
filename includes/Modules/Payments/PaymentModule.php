@@ -794,21 +794,45 @@ class PaymentModule {
                 } elseif ( $is_paid ) {
                     $expected_p_status = 'paid';
                 } else {
-                    $expected_p_status = match ( $wc_status ) {
-                        'completed', 'processing' => 'paid',
-                        'pending', 'on-hold'     => 'pending',
-                        'cancelled'               => 'unpaid',
-                        'failed', 'trash'         => 'failed',
-                        default                   => $b->payment_status,
-                    };
+                    switch ( $wc_status ) {
+                        case 'completed':
+                        case 'processing':
+                            $expected_p_status = 'paid';
+                            break;
+                        case 'pending':
+                        case 'on-hold':
+                            $expected_p_status = 'pending';
+                            break;
+                        case 'cancelled':
+                            $expected_p_status = 'unpaid';
+                            break;
+                        case 'failed':
+                        case 'trash':
+                            $expected_p_status = 'failed';
+                            break;
+                        default:
+                            $expected_p_status = $b->payment_status;
+                    }
                 }
 
-                $expected_b_status = match ( $wc_status ) {
-                    'completed', 'processing' => ( $b->booking_status === 'pending' ? 'approved' : $b->booking_status ),
-                    'pending', 'on-hold'     => 'pending',
-                    'cancelled', 'refunded', 'failed', 'trash' => 'cancelled',
-                    default                   => $b->booking_status,
-                };
+                switch ( $wc_status ) {
+                    case 'completed':
+                    case 'processing':
+                        $expected_b_status = ( $b->booking_status === 'pending' ? 'approved' : $b->booking_status );
+                        break;
+                    case 'pending':
+                    case 'on-hold':
+                        $expected_b_status = 'pending';
+                        break;
+                    case 'cancelled':
+                    case 'refunded':
+                    case 'failed':
+                    case 'trash':
+                        $expected_b_status = 'cancelled';
+                        break;
+                    default:
+                        $expected_b_status = $b->booking_status;
+                }
 
                 if ( $b->payment_status !== $expected_p_status || ( in_array( $wc_status, [ 'cancelled', 'refunded', 'failed', 'trash' ], true ) && $b->booking_status !== 'cancelled' ) ) {
                     $wpdb->update(
@@ -871,21 +895,45 @@ class PaymentModule {
                 } elseif ( $is_paid ) {
                     $expected_p_status = 'paid';
                 } else {
-                    $expected_p_status = match ( $wc_status ) {
-                        'completed', 'processing' => 'paid',
-                        'pending', 'on-hold'     => 'pending',
-                        'cancelled'               => 'unpaid',
-                        'failed', 'trash'         => 'failed',
-                        default                   => $c->payment_status,
-                    };
+                    switch ( $wc_status ) {
+                        case 'completed':
+                        case 'processing':
+                            $expected_p_status = 'paid';
+                            break;
+                        case 'pending':
+                        case 'on-hold':
+                            $expected_p_status = 'pending';
+                            break;
+                        case 'cancelled':
+                            $expected_p_status = 'unpaid';
+                            break;
+                        case 'failed':
+                        case 'trash':
+                            $expected_p_status = 'failed';
+                            break;
+                        default:
+                            $expected_p_status = $c->payment_status;
+                    }
                 }
 
-                $expected_r_status = match ( $wc_status ) {
-                    'completed', 'processing' => ( $c->registration_status === 'pending' ? 'confirmed' : $c->registration_status ),
-                    'pending', 'on-hold'     => 'pending',
-                    'cancelled', 'refunded', 'failed', 'trash' => 'cancelled',
-                    default                   => $c->registration_status,
-                };
+                switch ( $wc_status ) {
+                    case 'completed':
+                    case 'processing':
+                        $expected_r_status = ( $c->registration_status === 'pending' ? 'confirmed' : $c->registration_status );
+                        break;
+                    case 'pending':
+                    case 'on-hold':
+                        $expected_r_status = 'pending';
+                        break;
+                    case 'cancelled':
+                    case 'refunded':
+                    case 'failed':
+                    case 'trash':
+                        $expected_r_status = 'cancelled';
+                        break;
+                    default:
+                        $expected_r_status = $c->registration_status;
+                }
 
                 if ( $c->payment_status !== $expected_p_status || ( in_array( $wc_status, [ 'cancelled', 'refunded', 'failed', 'trash' ], true ) && $c->registration_status !== 'cancelled' ) ) {
                     $wpdb->update(
@@ -921,13 +969,25 @@ class PaymentModule {
                     } elseif ( $is_paid ) {
                         $expected_status = 'paid';
                     } else {
-                        $expected_status = match ( $wc_status ) {
-                            'completed', 'processing' => 'paid',
-                            'pending', 'on-hold'     => 'pending',
-                            'cancelled'               => 'cancelled',
-                            'failed', 'trash'         => 'failed',
-                            default                   => $expected_status ?: 'pending',
-                        };
+                        switch ( $wc_status ) {
+                            case 'completed':
+                            case 'processing':
+                                $expected_status = 'paid';
+                                break;
+                            case 'pending':
+                            case 'on-hold':
+                                $expected_status = 'pending';
+                                break;
+                            case 'cancelled':
+                                $expected_status = 'cancelled';
+                                break;
+                            case 'failed':
+                            case 'trash':
+                                $expected_status = 'failed';
+                                break;
+                            default:
+                                $expected_status = $expected_status ?: 'pending';
+                        }
                     }
                 }
             }

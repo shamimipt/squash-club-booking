@@ -3,7 +3,7 @@
  * Plugin Name:       Squash Club Booking & Management System
  * Plugin URI:        https://github.com/squash-club-booking
  * Description:       Complete booking and registration management system for squash clubs. Handles Sunday Clinics, Private Lessons, and Summer Camp registrations with WooCommerce payment integration.
- * Version:           2.0.0
+ * Version:           2.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Squash Club

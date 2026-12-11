@@ -115,7 +115,7 @@ class CampPdfGenerator {
         if ( ! empty( $reg['signature_data'] ) ) {
             $sig_data = $reg['signature_data'];
             // Check if valid data URL
-            if ( str_starts_with( $sig_data, 'data:image/' ) ) {
+            if ( strpos( $sig_data, 'data:image/' ) === 0 ) {
                 $sig_img_html = '<img src="' . esc_attr( $sig_data ) . '" style="max-height: 38px; max-width: 200px; display: inline-block; vertical-align: middle; margin-bottom: -4px;" alt="Signature">';
             }
         }

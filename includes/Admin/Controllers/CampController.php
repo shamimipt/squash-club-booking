@@ -66,9 +66,9 @@ class CampController {
             foreach ( $items as &$it ) {
                 if ( ! empty( $it['image_url'] ) ) {
                     $img = $it['image_url'];
-                    if ( str_starts_with( $img, '://' ) ) {
+                    if ( strpos( $img, '://' ) === 0 ) {
                         $img = ( is_ssl() ? 'https' : 'http' ) . $img;
-                    } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                    } elseif ( strpos( $img, 'http://' ) !== 0 && strpos( $img, 'https://' ) !== 0 && strpos( $img, '//' ) !== 0 ) {
                         $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
                     }
                     $it['image_url'] = set_url_scheme( $img );
@@ -156,9 +156,9 @@ class CampController {
         if ( is_array( $c ) ) {
             $img = ! empty( $c['image_url'] ) ? $c['image_url'] : '';
             if ( ! empty( $img ) ) {
-                if ( str_starts_with( $img, '://' ) ) {
+                if ( strpos( $img, '://' ) === 0 ) {
                     $img = ( is_ssl() ? 'https' : 'http' ) . $img;
-                } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                } elseif ( strpos( $img, 'http://' ) !== 0 && strpos( $img, 'https://' ) !== 0 && strpos( $img, '//' ) !== 0 ) {
                     $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
                 }
                 $c['image_url'] = set_url_scheme( $img );
@@ -168,9 +168,9 @@ class CampController {
         } elseif ( is_object( $c ) ) {
             $img = ! empty( $c->image_url ) ? $c->image_url : '';
             if ( ! empty( $img ) ) {
-                if ( str_starts_with( $img, '://' ) ) {
+                if ( strpos( $img, '://' ) === 0 ) {
                     $img = ( is_ssl() ? 'https' : 'http' ) . $img;
-                } elseif ( ! str_starts_with( $img, 'http://' ) && ! str_starts_with( $img, 'https://' ) && ! str_starts_with( $img, '//' ) ) {
+                } elseif ( strpos( $img, 'http://' ) !== 0 && strpos( $img, 'https://' ) !== 0 && strpos( $img, '//' ) !== 0 ) {
                     $img = plugins_url( ltrim( $img, '/' ), SCB_PLUGIN_FILE );
                 }
                 $c->image_url = set_url_scheme( $img );
